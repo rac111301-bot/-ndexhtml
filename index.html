@@ -1,375 +1,795 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ConectaCarga TMS | Sistema Integrado de Gestão Logística</title>
-    
-    <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    
-    <!-- FontAwesome Icons -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-    
-    <!-- Leaflet CSS & JS -->
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-    
-    <!-- jsPDF & AutoTable -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.1/jspdf.plugin.autotable.min.js"></script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ConectaCarga TMS | Sistema Integrado de Gestão Logística</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --surface-alt: #f8fafc;
+      --text: #0f172a;
+      --muted: #475569;
+      --border: #cbd5e1;
+      --primary: #0f4c81;
+      --primary-hover: #0a355c;
+      --accent: #0284c7;
+      --success: #15803d;
+      --warning: #b45309;
+      --danger: #b91c1c;
+      --radius: 10px;
+      --shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+    }
 
-    <!-- Google Fonts -->
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
 
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    fontFamily: { sans: ['Inter', 'sans-serif'] },
-                    colors: {
-                        conecta: {
-                            dark: '#12312E',
-                            teal: '#1D4E49',
-                            purple: '#5B355C',
-                            purpleLight: '#7A497B',
-                            bg: '#F4F6F8'
-                        }
-                    }
-                }
-            }
-        }
-    </script>
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
 
-    <style>
-        body { background-color: #F4F6F8; color: #1E293B; }
-        #map { height: 420px; width: 100%; border-radius: 0.75rem; z-index: 1; background: #e2e8f0; }
-        .custom-marker {
-            display: flex; align-items: center; justify-content: center;
-            border-radius: 50%; color: white; font-size: 14px;
-            box-shadow: 0 4px 10px rgba(0,0,0,0.35); border: 2px solid white;
-        }
-        button { cursor: pointer; }
-    </style>
+    header {
+      background: linear-gradient(135deg, #0b2545 0%, #0f4c81 60%, #0284c7 100%);
+      color: #ffffff;
+      padding: 18px 24px;
+      box-shadow: 0 4px 14px rgba(11, 37, 69, 0.18);
+    }
+
+    .header-inner {
+      max-width: 1360px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .brand-title {
+      font-size: 1.45rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-sub {
+      font-size: 0.9rem;
+      opacity: 0.9;
+    }
+
+    .header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    button {
+      font-family: inherit;
+      font-size: 0.88rem;
+      font-weight: 600;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      padding: 8px 14px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.15s ease, transform 0.1s ease, border-color 0.15s ease;
+    }
+
+    button:active {
+      transform: scale(0.99);
+    }
+
+    .btn-primary {
+      background: #ffffff;
+      color: var(--primary);
+    }
+
+    .btn-primary:hover {
+      background: #e0f2fe;
+    }
+
+    .btn-ghost {
+      background: rgba(255, 255, 255, 0.14);
+      color: #ffffff;
+      border-color: rgba(255, 255, 255, 0.28);
+    }
+
+    .btn-ghost:hover {
+      background: rgba(255, 255, 255, 0.24);
+    }
+
+    .btn-action {
+      background: var(--primary);
+      color: #ffffff;
+    }
+
+    .btn-action:hover {
+      background: var(--primary-hover);
+    }
+
+    .btn-secondary {
+      background: var(--surface-alt);
+      color: var(--text);
+      border-color: var(--border);
+    }
+
+    .btn-secondary:hover {
+      background: #e2e8f0;
+    }
+
+    .btn-danger {
+      background: #fee2e2;
+      color: var(--danger);
+      border-color: #fca5a5;
+    }
+
+    .btn-danger:hover {
+      background: #fecaca;
+    }
+
+    .btn-sm {
+      padding: 5px 10px;
+      font-size: 0.8rem;
+    }
+
+    main {
+      max-width: 1360px;
+      margin: 20px auto;
+      padding: 0 20px 40px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      box-shadow: var(--shadow);
+    }
+
+    .section-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .section-header h1,
+    .section-header h2,
+    .section-header h3 {
+      font-size: 1.15rem;
+      font-weight: 700;
+    }
+
+    .section-sub {
+      font-size: 0.86rem;
+      color: var(--muted);
+    }
+
+    .modals-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+    }
+
+    .modal-card {
+      background: var(--surface-alt);
+      border: 2px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      text-align: left;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .modal-card:hover {
+      border-color: var(--accent);
+      background: #f0f9ff;
+    }
+
+    .modal-card.active {
+      border-color: var(--primary);
+      background: #e0f2fe;
+    }
+
+    .modal-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-weight: 700;
+      font-size: 0.98rem;
+    }
+
+    .modal-desc {
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .modal-count {
+      font-size: 1.25rem;
+      font-weight: 800;
+      color: var(--primary);
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 12px;
+    }
+
+    .kpi-box {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+    }
+
+    .kpi-label {
+      font-size: 0.8rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      font-weight: 700;
+    }
+
+    .kpi-value {
+      font-size: 1.4rem;
+      font-weight: 800;
+      margin-top: 4px;
+      color: var(--text);
+    }
+
+    .map-details-grid {
+      display: grid;
+      grid-template-columns: 1.6fr 1fr;
+      gap: 16px;
+    }
+
+    @media (max-width: 900px) {
+      .map-details-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    #map {
+      height: 360px;
+      width: 100%;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #e2e8f0;
+      z-index: 1;
+    }
+
+    .map-fallback {
+      height: 100%;
+      min-height: 260px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      text-align: center;
+      color: var(--muted);
+      gap: 8px;
+    }
+
+    .detail-box {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+      min-height: 360px;
+    }
+
+    .detail-rows {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px 12px;
+      font-size: 0.88rem;
+      margin-top: 10px;
+    }
+
+    .detail-row-full {
+      grid-column: 1 / -1;
+    }
+
+    .detail-key {
+      color: var(--muted);
+      font-size: 0.78rem;
+      display: block;
+    }
+
+    .share-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+    }
+
+    th,
+    td {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      vertical-align: middle;
+    }
+
+    th {
+      background: var(--surface-alt);
+      font-weight: 700;
+      color: var(--muted);
+      font-size: 0.8rem;
+      text-transform: uppercase;
+    }
+
+    tbody tr {
+      cursor: pointer;
+    }
+
+    tbody tr:hover {
+      background: #f0f9ff;
+    }
+
+    tbody tr.selected-row {
+      background: #e0f2fe;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 700;
+    }
+
+    .st-transito {
+      background: #dbeafe;
+      color: #1d4ed8;
+    }
+
+    .st-terminal {
+      background: #fef3c7;
+      color: #92400e;
+    }
+
+    .st-entregue {
+      background: #dcfce7;
+      color: #166534;
+    }
+
+    .st-atraso {
+      background: #fee2e2;
+      color: #991b1b;
+    }
+
+    .form-panel {
+      display: none;
+      margin-top: 14px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+    }
+
+    .form-panel.open {
+      display: block;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 12px;
+      margin-top: 10px;
+    }
+
+    label {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    input,
+    select {
+      font-family: inherit;
+      font-size: 0.9rem;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      background: #ffffff;
+      color: var(--text);
+    }
+
+    .form-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      justify-content: flex-end;
+      margin-top: 14px;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 18px;
+      right: 18px;
+      background: #0f172a;
+      color: #ffffff;
+      padding: 10px 16px;
+      border-radius: 8px;
+      font-size: 0.86rem;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+      z-index: 9999;
+    }
+
+    .toast.show {
+      opacity: 1;
+    }
+  </style>
 </head>
-<body class="min-h-screen flex flex-col">
-
-    <!-- CABEÇALHO -->
-    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-col md:flex-row items-center justify-between gap-4">
-            <div class="flex items-center gap-3">
-                <div class="flex flex-col">
-                    <div class="flex items-center tracking-tighter text-2xl sm:text-3xl font-extrabold italic leading-none">
-                        <span class="text-conecta-dark">Conecta</span>
-                        <span class="text-conecta-purple">Carga</span>
-                        <i class="fa-solid fa-star text-conecta-purple text-xs ml-1 -mt-3"></i>
-                    </div>
-                    <span class="text-[11px] tracking-[0.18em] text-conecta-dark font-medium mt-0.5">
-                        logística que conecta possibilidades
-                    </span>
-                </div>
-                <span class="hidden sm:inline-block bg-conecta-dark/10 text-conecta-dark text-xs font-semibold px-2.5 py-1 rounded-full border border-conecta-dark/20">
-                    Sistema TMS • 4 Modais
-                </span>
-            </div>
-
-            <!-- Botões Globais -->
-            <div class="flex flex-wrap items-center justify-center gap-2">
-                <button type="button" id="btn-nova-carga" class="bg-conecta-dark hover:bg-conecta-teal text-white text-xs sm:text-sm font-semibold px-3.5 py-2 rounded-lg flex items-center gap-2 transition shadow-sm">
-                    <i class="fa-solid fa-plus"></i> Nova Carga
-                </button>
-                
-                <button type="button" id="btn-pdf-geral" class="bg-conecta-purple hover:bg-conecta-purpleLight text-white text-xs sm:text-sm font-semibold px-3.5 py-2 rounded-lg flex items-center gap-2 transition shadow-sm">
-                    <i class="fa-solid fa-file-pdf"></i> Relatório PDF
-                </button>
-
-                <button type="button" id="btn-zap-geral" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold px-3.5 py-2 rounded-lg flex items-center gap-2 transition shadow-sm">
-                    <i class="fa-brands fa-whatsapp text-base"></i> WhatsApp
-                </button>
-
-                <button type="button" id="btn-email-geral" class="bg-slate-700 hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold px-3.5 py-2 rounded-lg flex items-center gap-2 transition shadow-sm">
-                    <i class="fa-solid fa-envelope"></i> E-mail
-                </button>
-            </div>
-        </div>
-    </header>
-
-    <!-- CONTEÚDO PRINCIPAL -->
-    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
-
-        <!-- FILTRO DOS 4 MODAIS -->
-        <section>
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between mb-3 gap-2">
-                <div>
-                    <h1 class="text-lg font-bold text-conecta-dark flex items-center gap-2">
-                        <i class="fa-solid fa-network-wired text-conecta-purple"></i>
-                        Centralização das Informações Operacionais (Multimodal)
-                    </h1>
-                    <p class="text-xs text-slate-500">Clique em um modal para filtrar o rastreamento no mapa e os indicadores.</p>
-                </div>
-                <button type="button" id="btn-todos-modais" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-conecta-dark text-white self-start sm:self-auto transition">
-                    Exibir Todos os Modais (<span id="count-todos">0</span>)
-                </button>
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <div data-modal="Rodoviário" id="card-Rodoviário" class="modal-card cursor-pointer bg-white p-4 rounded-xl border border-slate-200 hover:border-amber-500 transition flex items-center justify-between">
-                    <div class="flex items-center gap-3.5">
-                        <div class="w-12 h-12 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center text-xl">
-                            <i class="fa-solid fa-truck-fast"></i>
-                        </div>
-                        <div>
-                            <h2 class="font-bold text-slate-800 text-sm">Gestão Rodoviária</h2>
-                            <p class="text-xs text-slate-500">Frota & Transferência</p>
-                        </div>
-                    </div>
-                    <span id="count-Rodoviário" class="text-xl font-extrabold text-amber-600">0</span>
-                </div>
-
-                <div data-modal="Ferroviário" id="card-Ferroviário" class="modal-card cursor-pointer bg-white p-4 rounded-xl border border-slate-200 hover:border-indigo-500 transition flex items-center justify-between">
-                    <div class="flex items-center gap-3.5">
-                        <div class="w-12 h-12 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center text-xl">
-                            <i class="fa-solid fa-train"></i>
-                        </div>
-                        <div>
-                            <h2 class="font-bold text-slate-800 text-sm">Integração Ferroviária</h2>
-                            <p class="text-xs text-slate-500">Granéis & Longa Distância</p>
-                        </div>
-                    </div>
-                    <span id="count-Ferroviário" class="text-xl font-extrabold text-indigo-600">0</span>
-                </div>
-
-                <div data-modal="Portuário" id="card-Portuário" class="modal-card cursor-pointer bg-white p-4 rounded-xl border border-slate-200 hover:border-cyan-600 transition flex items-center justify-between">
-                    <div class="flex items-center gap-3.5">
-                        <div class="w-12 h-12 rounded-xl bg-cyan-100 text-cyan-700 flex items-center justify-center text-xl">
-                            <i class="fa-solid fa-ship"></i>
-                        </div>
-                        <div>
-                            <h2 class="font-bold text-slate-800 text-sm">Integração Portuária</h2>
-                            <p class="text-xs text-slate-500">Cabotagem & Contêineres</p>
-                        </div>
-                    </div>
-                    <span id="count-Portuário" class="text-xl font-extrabold text-cyan-700">0</span>
-                </div>
-
-                <div data-modal="Aeroportuário" id="card-Aeroportuário" class="modal-card cursor-pointer bg-white p-4 rounded-xl border border-slate-200 hover:border-purple-600 transition flex items-center justify-between">
-                    <div class="flex items-center gap-3.5">
-                        <div class="w-12 h-12 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center text-xl">
-                            <i class="fa-solid fa-plane-up"></i>
-                        </div>
-                        <div>
-                            <h2 class="font-bold text-slate-800 text-sm">Integração Aeroportuária</h2>
-                            <p class="text-xs text-slate-500">Carga Expressa & Alto Valor</p>
-                        </div>
-                    </div>
-                    <span id="count-Aeroportuário" class="text-xl font-extrabold text-purple-700">0</span>
-                </div>
-            </div>
-        </section>
-
-        <!-- KPIs -->
-        <section class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <div class="bg-white p-4 rounded-xl border border-slate-200">
-                <p class="text-xs text-slate-500 font-medium">Operações Ativas</p>
-                <p id="kpi-total" class="text-2xl font-extrabold text-conecta-dark mt-1">0</p>
-            </div>
-            <div class="bg-white p-4 rounded-xl border border-slate-200">
-                <p class="text-xs text-slate-500 font-medium">Em Trânsito</p>
-                <p id="kpi-transito" class="text-2xl font-extrabold text-blue-600 mt-1">0</p>
-            </div>
-            <div class="bg-white p-4 rounded-xl border border-slate-200">
-                <p class="text-xs text-slate-500 font-medium">Peso Total Movimentado</p>
-                <p id="kpi-peso" class="text-2xl font-extrabold text-conecta-purple mt-1">0 t</p>
-            </div>
-            <div class="bg-white p-4 rounded-xl border border-slate-200">
-                <p class="text-xs text-slate-500 font-medium">Custo Logístico Total</p>
-                <p id="kpi-custo" class="text-2xl font-extrabold text-emerald-700 mt-1">R$ 0,00</p>
-            </div>
-        </section>
-
-        <!-- MAPA E PAINEL DE DETALHES -->
-        <section class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            <div class="lg:col-span-2 bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
-                <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-                    <h2 class="font-bold text-conecta-dark text-sm flex items-center gap-2">
-                        <i class="fa-solid fa-map-location-dot text-conecta-purple"></i>
-                        Mapa de Rastreamento em Tempo Real
-                    </h2>
-                    <div class="flex items-center gap-3 text-[11px] font-medium text-slate-600">
-                        <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-600"></span> Rodoviário</span>
-                        <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-indigo-600"></span> Ferroviário</span>
-                        <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-cyan-600"></span> Portuário</span>
-                        <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-purple-600"></span> Aéreo</span>
-                    </div>
-                </div>
-                <div id="map"></div>
-            </div>
-
-            <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex flex-col justify-between">
-                <div>
-                    <div class="flex items-center justify-between border-b border-slate-100 pb-3 mb-4">
-                        <h2 class="font-bold text-conecta-dark text-sm flex items-center gap-2">
-                            <i class="fa-solid fa-box-open text-conecta-purple"></i>
-                            Detalhes da Carga Selecionada
-                        </h2>
-                        <span id="detalhe-badge" class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600">
-                            Selecione no mapa
-                        </span>
-                    </div>
-
-                    <div id="painel-detalhes" class="space-y-3 text-sm">
-                        <p class="text-slate-500 text-xs italic">Clique em qualquer marcador no mapa ou na linha da tabela abaixo para visualizar documentação, custos, prazos e compartilhar informações específicas.</p>
-                    </div>
-                </div>
-
-                <div id="acoes-individuais" class="pt-4 mt-4 border-t border-slate-100 hidden space-y-2">
-                    <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Compartilhar esta carga</p>
-                    <div class="grid grid-cols-3 gap-2">
-                        <button type="button" id="btn-pdf-ind" class="bg-conecta-purple hover:bg-conecta-purpleLight text-white text-xs font-semibold py-2 px-2 rounded-lg flex items-center justify-center gap-1.5 transition">
-                            <i class="fa-solid fa-file-pdf"></i> PDF
-                        </button>
-                        <button type="button" id="btn-zap-ind" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold py-2 px-2 rounded-lg flex items-center justify-center gap-1.5 transition">
-                            <i class="fa-brands fa-whatsapp"></i> Zap
-                        </button>
-                        <button type="button" id="btn-email-ind" class="bg-slate-700 hover:bg-slate-800 text-white text-xs font-semibold py-2 px-2 rounded-lg flex items-center justify-center gap-1.5 transition">
-                            <i class="fa-solid fa-envelope"></i> E-mail
-                        </button>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <!-- TABELA -->
-        <section class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-            <div class="p-4 bg-conecta-dark text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div>
-                    <h2 class="font-bold text-sm sm:text-base">Controle e Acompanhamento das Cargas</h2>
-                    <p class="text-xs text-slate-300">Rastreamento, custos, prazos, documentação e indicadores</p>
-                </div>
-                <div class="flex items-center gap-2">
-                    <input type="text" id="busca-input" placeholder="Buscar código, cliente ou rota..." class="text-xs text-slate-800 px-3 py-1.5 rounded-lg w-full sm:w-64 focus:outline-none">
-                    <button type="button" id="btn-resetar" class="bg-white/10 hover:bg-white/20 text-white text-xs px-3 py-1.5 rounded-lg transition whitespace-nowrap">
-                        <i class="fa-solid fa-rotate-left"></i> Resetar Demo
-                    </button>
-                </div>
-            </div>
-
-            <div class="overflow-x-auto">
-                <table class="w-full text-left border-collapse">
-                    <thead>
-                        <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                            <th class="py-3 px-4">Documento / ID</th>
-                            <th class="py-3 px-4">Modal</th>
-                            <th class="py-3 px-4">Cliente & Mercadoria</th>
-                            <th class="py-3 px-4">Origem → Destino</th>
-                            <th class="py-3 px-4">Prazo / SLA</th>
-                            <th class="py-3 px-4">Custo Frete</th>
-                            <th class="py-3 px-4">Status</th>
-                            <th class="py-3 px-4 text-center">Ações</th>
-                        </tr>
-                    </thead>
-                    <tbody id="tabela-cargas" class="divide-y divide-slate-100 text-xs sm:text-sm"></tbody>
-                </table>
-            </div>
-        </section>
-    </main>
-
-    <!-- MODAL DE CADASTRO -->
-    <div id="modal-cadastro" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
-        <div class="bg-white rounded-2xl max-w-xl w-full shadow-2xl overflow-hidden">
-            <div class="bg-conecta-dark text-white px-6 py-4 flex items-center justify-between">
-                <h3 class="font-bold text-base flex items-center gap-2">
-                    <i class="fa-solid fa-truck-ramp-box"></i> Cadastrar Nova Operação TMS
-                </h3>
-                <button type="button" id="btn-fechar-modal" class="text-slate-300 hover:text-white">
-                    <i class="fa-solid fa-xmark text-lg"></i>
-                </button>
-            </div>
-
-            <form id="form-carga" class="p-6 space-y-4 text-sm">
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-600 mb-1">Código / Doc (CT-e, BL, AWB)</label>
-                        <input type="text" id="inp-codigo" required placeholder="Ex: CTE-2026-089" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs">
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-600 mb-1">Modal de Transporte</label>
-                        <select id="inp-modal" required class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs bg-white">
-                            <option value="Rodoviário">Rodoviário</option>
-                            <option value="Ferroviário">Ferroviário</option>
-                            <option value="Portuário">Portuário</option>
-                            <option value="Aeroportuário">Aeroportuário</option>
-                        </select>
-                    </div>
-                </div>
-
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-600 mb-1">Cliente / Embarcador</label>
-                        <input type="text" id="inp-cliente" required placeholder="Ex: Indústria Nordeste S/A" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs">
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-600 mb-1">Mercadoria / Tipo de Carga</label>
-                        <input type="text" id="inp-mercadoria" required placeholder="Ex: Componentes Industriais" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs">
-                    </div>
-                </div>
-
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-600 mb-1">Origem (Cidade/Terminal)</label>
-                        <input type="text" id="inp-origem" required placeholder="Ex: Horizonte - CE" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs">
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-600 mb-1">Destino (Cidade/Terminal)</label>
-                        <input type="text" id="inp-destino" required placeholder="Ex: Suape - PE" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs">
-                    </div>
-                </div>
-
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-600 mb-1">Peso (Toneladas)</label>
-                        <input type="number" step="0.1" id="inp-peso" required placeholder="18.5" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs">
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-600 mb-1">Custo Frete (R$)</label>
-                        <input type="number" step="0.01" id="inp-custo" required placeholder="4500.00" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs">
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-600 mb-1">Previsão Entrega</label>
-                        <input type="date" id="inp-prazo" required class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs">
-                    </div>
-                </div>
-
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 bg-slate-50 p-3 rounded-lg border border-slate-200">
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-600 mb-1">Latitude Atual</label>
-                        <input type="number" step="any" id="inp-lat" value="-4.0982" required class="w-full border border-slate-300 rounded-lg px-2 py-1.5 text-xs">
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-600 mb-1">Longitude Atual</label>
-                        <input type="number" step="any" id="inp-lng" value="-38.4955" required class="w-full border border-slate-300 rounded-lg px-2 py-1.5 text-xs">
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-600 mb-1">Status Atual</label>
-                        <select id="inp-status" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 text-xs bg-white">
-                            <option value="Em Trânsito">Em Trânsito</option>
-                            <option value="Em Operação Terminal">Em Operação Terminal</option>
-                            <option value="Entregue">Entregue</option>
-                            <option value="Atenção / Atraso">Atenção / Atraso</option>
-                        </select>
-                    </div>
-                </div>
-
-                <div class="flex justify-end gap-2 pt-2">
-                    <button type="button" id="btn-cancelar-modal" class="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-lg">Cancelar</button>
-                    <button type="submit" class="px-5 py-2 text-xs font-semibold bg-conecta-dark hover:bg-conecta-teal text-white rounded-lg shadow">Salvar no TMS</button>
-                </div>
-            </form>
-        </div>
+<body>
+  <header>
+    <div class="header-inner">
+      <div>
+        <div class="brand-title">ConectaCarga TMS</div>
+        <div class="brand-sub">Sistema Integrado de Gestão Logística • 4 Modais</div>
+      </div>
+      <div class="header-actions">
+        <button type="button" class="btn-primary" id="btnNovaCarga">+ Nova Carga</button>
+        <button type="button" class="btn-ghost" id="btnRelatorioPdf">Relatório PDF</button>
+        <button type="button" class="btn-ghost" id="btnShareWhatsapp">WhatsApp</button>
+        <button type="button" class="btn-ghost" id="btnShareEmail">E-mail</button>
+      </div>
     </div>
+  </header>
 
-    <script>
-        document.addEventListener('DOMContentLoaded', () => {
-            const dadosIniciais = [
-                {
-                    id: 1, codigo: "CTE-8841
+  <main>
+    <section class="card">
+      <div class="section-header">
+        <div>
+          <h1>Centralização das Informações Operacionais (Multimodal)</h1>
+          <p class="section-sub">Clique em um modal para filtrar o rastreamento no mapa e os indicadores.</p>
+        </div>
+        <button type="button" class="btn-secondary btn-sm" id="btnExibirTodos">Exibir Todos os Modais (0)</button>
+      </div>
+
+      <div class="modals-grid" id="modalsGrid">
+        <button type="button" class="modal-card" data-modal="Rodoviário">
+          <div class="modal-top"><span>🚛 Gestão Rodoviária</span><span class="modal-count" id="count-Rodoviário">0</span></div>
+          <span class="modal-desc">Frota &amp; Transferência</span>
+        </button>
+        <button type="button" class="modal-card" data-modal="Ferroviário">
+          <div class="modal-top"><span>🚆 Integração Ferroviária</span><span class="modal-count" id="count-Ferroviário">0</span></div>
+          <span class="modal-desc">Granéis &amp; Longa Distância</span>
+        </button>
+        <button type="button" class="modal-card" data-modal="Portuário">
+          <div class="modal-top"><span>🚢 Integração Portuária</span><span class="modal-count" id="count-Portuário">0</span></div>
+          <span class="modal-desc">Cabotagem &amp; Contêineres</span>
+        </button>
+        <button type="button" class="modal-card" data-modal="Aeroportuário">
+          <div class="modal-top"><span>✈️ Integração Aeroportuária</span><span class="modal-count" id="count-Aeroportuário">0</span></div>
+          <span class="modal-desc">Carga Expressa &amp; Alto Valor</span>
+        </button>
+      </div>
+
+      <div class="kpi-grid" style="margin-top: 14px;">
+        <div class="kpi-box">
+          <div class="kpi-label">Operações Ativas</div>
+          <div class="kpi-value" id="kpiAtivas">0</div>
+        </div>
+        <div class="kpi-box">
+          <div class="kpi-label">Em Trânsito</div>
+          <div class="kpi-value" id="kpiTransito">0</div>
+        </div>
+        <div class="kpi-box">
+          <div class="kpi-label">Peso Total Movimentado</div>
+          <div class="kpi-value" id="kpiPeso">0 t</div>
+        </div>
+        <div class="kpi-box">
+          <div class="kpi-label">Custo Logístico Total</div>
+          <div class="kpi-value" id="kpiCusto">R$ 0,00</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="section-header">
+        <div>
+          <h2>Mapa de Rastreamento em Tempo Real</h2>
+          <p class="section-sub" id="mapFilterLabel">Filtro ativo: Todos os modais</p>
+        </div>
+      </div>
+
+      <div class="map-details-grid">
+        <div id="map"></div>
+
+        <aside class="detail-box" id="detalhesCarga">
+          <div>
+            <h3>Detalhes da Carga Selecionada</h3>
+            <p class="section-sub" id="detailHint">Clique em qualquer marcador no mapa ou na linha da tabela abaixo para visualizar documentação, custos, prazos e compartilhar informações específicas.</p>
+            <div class="detail-rows" id="detailContent">
+              <div class="detail-row-full section-sub">Nenhuma carga selecionada ainda.</div>
+            </div>
+          </div>
+
+          <div class="share-bar">
+            <span class="section-sub" style="width: 100%; font-weight: 700;">Compartilhar esta carga</span>
+            <button type="button" class="btn-secondary btn-sm" id="btnCargaPdf">PDF</button>
+            <button type="button" class="btn-secondary btn-sm" id="btnCargaZap">Zap</button>
+            <button type="button" class="btn-secondary btn-sm" id="btnCargaEmail">E-mail</button>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="section-header">
+        <div>
+          <h2>Controle e Acompanhamento das Cargas</h2>
+          <p class="section-sub">Rastreamento, custos, prazos, documentação e indicadores</p>
+        </div>
+        <button type="button" class="btn-secondary btn-sm" id="btnResetDemo">Resetar Demo</button>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Documento / ID</th>
+              <th>Modal</th>
+              <th>Cliente &amp; Mercadoria</th>
+              <th>Origem → Destino</th>
+              <th>Prazo / SLA</th>
+              <th>Custo Frete</th>
+              <th>Status</th>
+              <th>Ações</th>
+            </tr>
+          </thead>
+          <tbody id="cargasTbody"></tbody>
+        </table>
+      </div>
+
+      <div class="form-panel" id="formPanel">
+        <h3>Cadastrar Nova Operação TMS</h3>
+        <form id="formNovaCarga">
+          <div class="form-grid">
+            <label>
+              Código / Doc (CT-e, BL, AWB)
+              <input type="text" name="doc" required placeholder="Ex: CT-e 482910" />
+            </label>
+            <label>
+              Modal de Transporte
+              <select name="modal" required>
+                <option value="Rodoviário">Rodoviário</option>
+                <option value="Ferroviário">Ferroviário</option>
+                <option value="Portuário">Portuário</option>
+                <option value="Aeroportuário">Aeroportuário</option>
+              </select>
+            </label>
+            <label>
+              Cliente / Embarcador
+              <input type="text" name="cliente" required placeholder="Ex: Nordeste Alimentos S.A." />
+            </label>
+            <label>
+              Mercadoria / Tipo de Carga
+              <input type="text" name="mercadoria" required placeholder="Ex: Carga refrigerada / Seca" />
+            </label>
+            <label>
+              Origem (Cidade/Terminal)
+              <input type="text" name="origem" required placeholder="Ex: Fortaleza, CE" />
+            </label>
+            <label>
+              Destino (Cidade/Terminal)
+              <input type="text" name="destino" required placeholder="Ex: Recife, PE" />
+            </label>
+            <label>
+              Peso (Toneladas)
+              <input type="number" step="0.1" min="0.1" name="peso" required placeholder="Ex: 24.5" />
+            </label>
+            <label>
+              Custo Frete (R$)
+              <input type="number" step="0.01" min="0" name="custo" required placeholder="Ex: 8450.00" />
+            </label>
+            <label>
+              Previsão Entrega
+              <input type="date" name="prazo" required />
+            </label>
+            <label>
+              Latitude Atual
+              <input type="number" step="any" name="lat" value="-3.7319" required />
+            </label>
+            <label>
+              Longitude Atual
+              <input type="number" step="any" name="lng" value="-38.5267" required />
+            </label>
+            <label>
+              Status Atual
+              <select name="status" required>
+                <option value="Em Trânsito">Em Trânsito</option>
+                <option value="Em Operação Terminal">Em Operação Terminal</option>
+                <option value="Entregue">Entregue</option>
+                <option value="Atenção / Atraso">Atenção / Atraso</option>
+              </select>
+            </label>
+          </div>
+          <div class="form-actions">
+            <button type="button" class="btn-secondary" id="btnCancelarForm">Cancelar</button>
+            <button type="submit" class="btn-action">Salvar no TMS</button>
+          </div>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script>
+    (function () {
+      const STORAGE_KEY = "conectacarga_tms_cargas_v1";
+
+      const DADOS_INICIAIS = [
+        {
+          id: "OP-1001",
+          doc: "CT-e 884120",
+          modal: "Rodoviário",
+          cliente: "Nordeste Distribuidora",
+          mercadoria: "Alimentos industrializados",
+          origem: "Pacajus, CE",
+          destino: "Mossoró, RN",
+          peso: 22.0,
+          custo: 6400.0,
+          prazo: "2026-11-28",
+          lat: -4.1755,
+          lng: -38.4606,
+          status: "Em Trânsito"
+        },
+        {
+          id: "OP-1002",
+          doc: "FER-30918",
+          modal: "Ferroviário",
+          cliente: "AgroGrãos Brasil",
+          mercadoria: "Milho a granel",
+          origem: "Terminal Iguatu, CE",
+          destino: "Porto do Pecém, CE",
+          peso: 180.0,
+          custo: 34200.0,
+          prazo: "2026-11-30",
+          lat: -5.1200,
+          lng: -39.0500,
+          status: "Em Operação Terminal"
+        },
+        {
+          id: "OP-1003",
+          doc: "BL-MSCU94821",
+          modal: "Portuário",
+          cliente: "Cabotagem Sul Ltda",
+          mercadoria: "Contêiner 40ft peças metálicas",
+          origem: "Porto do Pecém, CE",
+          destino: "Porto de Suape, PE",
+          peso: 64.5,
+          custo: 19800.0,
+          prazo: "2026-12-02",
+          lat: -3.5500,
+          lng: -38.8200,
+          status: "Em Trânsito"
+        },
+        {
+          id: "OP-1004",
+          doc: "AWB-7741290",
+          modal: "Aeroportuário",
+          cliente: "MedTech Express",
+          mercadoria: "Insumos hospitalares de precisão",
+          origem: "Fortaleza (FOR), CE",
+          destino: "Guarulhos (GRU), SP",
+          peso: 3.2,
+          custo: 15900.0,
+          prazo: "2026-11-27",
+          lat: -3.7762,
+          lng: -38.5326,
+          status: "Atenção / Atraso"
+        }
+      ];
+
+      let cargas = [];
+      let modalFiltro = null;
+      let cargaSelecionadaId = null;
+      let mapa = null;
+      let camadaMarcadores = null;
+
+      function mostrarToast(msg) {
+        try {
+          const el = document.getElementById("toast");
+          if (!el) return;
+          el.textContent = msg;
+          el.classList.add("show");
+          clearTimeout(mostrarToast._t);
+          mostrarToast._t = setTimeout(() => el.classList.remove("show"), 2600);
+        } catch (_) {}
+      }
+
+      function formatMoeda(valor) {
+        const num = Number(valor) || 0;
+        return num.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+      }
+
+      function formatPeso(ton) {
+        const num = Number(ton) || 0;
+        return `${num.toLocaleString("pt-BR", { maximumFractionDigits: 2 })} t`;
+      }
+
+      function badgeClass(status) {
+        if (status === "Em Trânsito") return "badge st-transito";
+        if (status === "Em Operação Terminal") return "badge st-terminal";
+        if (status === "Entregue") return "badge st-entregue";
+        return "badge st-atraso";
+      }
+
+      function carregarEstado() {
+        try {
+          const salvo = localStorage.getItem(STORAGE_KEY);
+          if (salvo) {
+            const parsed = JSON.parse(salvo);
+            if (Array.isArray(parsed) && parsed.length > 0) {
+              cargas = parsed;
+              return;
+            }
+          }
+        } catch (_) {}
+        cargas = JSON.parse(JSON.stringify(DADOS_INICIAIS));
+        salvarEstado();
+      }
+
+      function salvarEstado() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(cargas));
+        } catch (_) {}
+      }
+
+      function getCargasFiltradas() {
+        if (!modalFiltro) return cargas;
+        return cargas.filter((c) => c.modal === modalFiltro);
+      }
+
+      function getCargaSelecionada() {
+        return cargas.find((c) => c.id === cargaSelecionadaId) || getCargasFiltradas()[0] || null;
+      }
+
+      function renderizarTudo() {
+        const filtradas = getCargasFiltradas();
+        const modais = ["Rodoviário", "Ferroviário", "Portuário", "Aeroportuário"];
+
+        modais.forEach((m) => {
+          const qtd = cargas.filter((c) =>
