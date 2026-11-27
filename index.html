@@ -1,1069 +1,191 @@
-<!DOCTYPE html>
-<html lang="pt-BR">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ConectaCarga TMS | Logística que conecta possibilidades</title>
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
-  <style>
-    :root {
-      --bg: #f4f6f7;
-      --surface: #ffffff;
-      --surface-soft: #f8fafb;
-      --petrol: #0f2c2e;
-      --petrol-mid: #275352;
-      --plum: #5b2e4d;
-      --plum-dark: #45213a;
-      --text: #0f2c2e;
-      --muted: #526365;
-      --border: #dce3e5;
-      --border-strong: #bcc8cb;
-      --radius: 12px;
-      --shadow: 0 4px 16px rgba(15, 44, 46, 0.06);
+<script>
+  // 1. DADOS INICIAIS DE DEMONSTRAÇÃO
+  const DADOS_DEMO = [
+    {
+      id: "CC-1001",
+      modal: "Rodoviário",
+      origem: "Fortaleza, CE",
+      destino: "São Paulo, SP",
+      peso: 18.5,
+      valor: 14200.00,
+      status: "Em Trânsito",
+      coords: [-3.7319, -38.5267]
+    },
+    {
+      id: "CC-1002",
+      modal: "Portuário",
+      origem: "Porto do Pecém, CE",
+      destino: "Roterdã, NL",
+      peso: 42.0,
+      valor: 68500.00,
+      status: "Embarcado",
+      coords: [-3.5489, -38.8108]
+    },
+    {
+      id: "CC-1003",
+      modal: "Aeroportuário",
+      origem: "Campinas (VCP), SP",
+      destino: "Recife (REC), PE",
+      peso: 3.2,
+      valor: 21900.00,
+      status: "Entregue",
+      coords: [-23.0074, -47.1345]
     }
+  ];
 
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-    }
+  // Carrega do localStorage ou usa os dados iniciais
+  let cargas = JSON.parse(localStorage.getItem("conectacarga_tms")) || [...DADOS_DEMO];
+  let filtroModal = "Todos";
+  let mapa = null;
+  let camadaMarcadores = null;
 
-    body {
-      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      line-height: 1.45;
-    }
+  // 2. INICIALIZAÇÃO DO MAPA (COM PROTEÇÃO CONTRA ERRO)
+  function iniciarMapa() {
+    const containerMapa = document.getElementById("map");
+    if (!containerMapa || typeof L === "undefined") return;
 
-    /* Cabeçalho fiel à marca ConectaCarga */
-    .topbar {
-      background: #ffffff;
-      border-bottom: 1px solid var(--border);
-      box-shadow: 0 2px 12px rgba(15, 44, 46, 0.05);
-      position: sticky;
-      top: 0;
-      z-index: 50;
-    }
+    mapa = L.map("map").setView([-14.235, -51.925], 4);
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      attribution: "&copy; OpenStreetMap"
+    }).addTo(mapa);
 
-    .topbar-inner {
-      max-width: 1380px;
-      margin: 0 auto;
-      padding: 12px 22px;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 14px;
-    }
+    camadaMarcadores = L.layerGroup().addTo(mapa);
+    atualizarMarcadores();
+  }
 
-    .brand-lockup {
-      display: flex;
-      align-items: center;
-      gap: 14px;
-    }
+  function atualizarMarcadores() {
+    if (!mapa || !camadaMarcadores) return;
+    camadaMarcadores.clearLayers();
 
-    .brand-svg {
-      height: 54px;
-      width: auto;
-      display: block;
-    }
-
-    .tms-pill {
-      background: #f3edf2;
-      color: var(--plum);
-      border: 1px solid #dec9d8;
-      font-size: 0.76rem;
-      font-weight: 800;
-      padding: 4px 10px;
-      border-radius: 999px;
-      letter-spacing: 0.03em;
-      white-space: nowrap;
-    }
-
-    .header-actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
-
-    button {
-      font-family: inherit;
-      font-size: 0.87rem;
-      font-weight: 700;
-      border-radius: 8px;
-      padding: 8px 14px;
-      cursor: pointer;
-      border: 1px solid transparent;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      transition: all 0.15s ease;
-    }
-
-    button:active {
-      transform: scale(0.98);
-    }
-
-    .btn-plum {
-      background: var(--plum);
-      color: #ffffff;
-    }
-
-    .btn-plum:hover {
-      background: var(--plum-dark);
-    }
-
-    .btn-petrol {
-      background: var(--petrol);
-      color: #ffffff;
-    }
-
-    .btn-petrol:hover {
-      background: #184245;
-    }
-
-    .btn-outline {
-      background: #ffffff;
-      color: var(--petrol);
-      border-color: var(--border-strong);
-    }
-
-    .btn-outline:hover {
-      background: #eef4f4;
-      border-color: var(--petrol-mid);
-    }
-
-    .btn-danger-soft {
-      background: #fdf2f4;
-      color: #9f1239;
-      border-color: #fecdd3;
-    }
-
-    .btn-danger-soft:hover {
-      background: #ffe4e6;
-    }
-
-    .btn-sm {
-      padding: 5px 10px;
-      font-size: 0.8rem;
-    }
-
-    .container {
-      max-width: 1380px;
-      margin: 20px auto;
-      padding: 0 20px 44px;
-      display: flex;
-      flex-direction: column;
-      gap: 20px;
-    }
-
-    .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 20px;
-      box-shadow: var(--shadow);
-    }
-
-    .section-head {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      margin-bottom: 14px;
-    }
-
-    .section-title {
-      font-size: 1.15rem;
-      font-weight: 800;
-      color: var(--petrol);
-    }
-
-    .section-sub {
-      font-size: 0.86rem;
-      color: var(--muted);
-    }
-
-    .modals-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(225px, 1fr));
-      gap: 12px;
-    }
-
-    .modal-btn {
-      width: 100%;
-      text-align: left;
-      background: var(--surface-soft);
-      border: 2px solid var(--border);
-      border-radius: var(--radius);
-      padding: 14px 16px;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      color: var(--petrol);
-    }
-
-    .modal-btn:hover {
-      border-color: var(--plum);
-      background: #faf6f9;
-    }
-
-    .modal-btn.active {
-      border-color: var(--plum);
-      background: #f5eef3;
-      box-shadow: 0 0 0 2px rgba(91, 46, 77, 0.14);
-    }
-
-    .modal-top {
-      width: 100%;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      font-size: 0.98rem;
-      font-weight: 800;
-    }
-
-    .modal-count {
-      font-size: 1.25rem;
-      font-weight: 900;
-      color: var(--plum);
-    }
-
-    .modal-sub {
-      font-size: 0.82rem;
-      color: var(--muted);
-      font-weight: 500;
-    }
-
-    .kpi-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-      gap: 12px;
-      margin-top: 14px;
-    }
-
-    .kpi-card {
-      background: var(--surface-soft);
-      border: 1px solid var(--border);
-      border-left: 4px solid var(--petrol-mid);
-      border-radius: 10px;
-      padding: 14px 16px;
-    }
-
-    .kpi-card:nth-child(2) {
-      border-left-color: var(--plum);
-    }
-
-    .kpi-label {
-      font-size: 0.76rem;
-      font-weight: 800;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-      color: var(--muted);
-    }
-
-    .kpi-val {
-      font-size: 1.4rem;
-      font-weight: 900;
-      color: var(--petrol);
-      margin-top: 4px;
-    }
-
-    .map-grid {
-      display: grid;
-      grid-template-columns: 1.6fr 1fr;
-      gap: 16px;
-    }
-
-    @media (max-width: 920px) {
-      .map-grid {
-        grid-template-columns: 1fr;
+    cargas.forEach(c => {
+      if (c.coords) {
+        L.marker(c.coords)
+          .bindPopup(`<b>${c.id} (${c.modal})</b><br>${c.origem} ➔ ${c.destino}<br>Status: ${c.status}`)
+          .addTo(camadaMarcadores);
       }
+    });
+  }
+
+  // 3. ATUALIZAR KPIS E TABELA
+  function renderizarSistema() {
+    localStorage.setItem("conectacarga_tms", JSON.stringify(cargas));
+
+    const filtradas = filtroModal === "Todos"
+      ? cargas
+      : cargas.filter(c => c.modal.toLowerCase() === filtroModal.toLowerCase());
+
+    // Cálculo dos indicadores
+    const totalOps = filtradas.length;
+    const totalPeso = filtradas.reduce((acc, c) => acc + Number(c.peso), 0);
+    const totalValor = filtradas.reduce((acc, c) => acc + Number(c.valor), 0);
+
+    // Atualiza elementos na tela (ajuste os IDs conforme seu HTML)
+    if (document.getElementById("kpi-operacoes"))
+      document.getElementById("kpi-operacoes").textContent = `${totalOps} operações`;
+    if (document.getElementById("kpi-peso"))
+      document.getElementById("kpi-peso").textContent = `${totalPeso.toFixed(1)} t`;
+    if (document.getElementById("kpi-valor"))
+      document.getElementById("kpi-valor").textContent = totalValor.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
+    // Preenche a tabela de cargas
+    const tbody = document.getElementById("tabela-cargas");
+    if (tbody) {
+      tbody.innerHTML = filtradas.map((c, index) => `
+        <tr class="border-b hover:bg-slate-50">
+          <td class="p-3 font-semibold">${c.id}</td>
+          <td class="p-3">${c.modal}</td>
+          <td class="p-3">${c.origem} ➔ ${c.destino}</td>
+          <td class="p-3">${Number(c.peso).toFixed(1)} t</td>
+          <td class="p-3">${Number(c.valor).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</td>
+          <td class="p-3"><span class="px-2 py-1 text-xs rounded bg-blue-100 text-blue-800">${c.status}</span></td>
+          <td class="p-3 flex gap-2">
+            <button onclick="compartilharWhatsApp(${index})" class="text-green-600 hover:underline text-sm">WhatsApp</button>
+            <button onclick="compartilharEmail(${index})" class="text-blue-600 hover:underline text-sm">E-mail</button>
+            <button onclick="removerCarga(${index})" class="text-red-600 hover:underline text-sm">Excluir</button>
+          </td>
+        </tr>
+      `).join("");
     }
 
-    .map-box {
-      height: 370px;
-      width: 100%;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-      background: #e9eff0;
-      position: relative;
-      overflow: hidden;
+    atualizarMarcadores();
+  }
+
+  // 4. AÇÕES DOS BOTÕES
+  function filtrarPorModal(modal) {
+    filtroModal = modal;
+    renderizarSistema();
+  }
+
+  function adicionarNovaCarga(event) {
+    if (event) event.preventDefault();
+
+    const modal = document.getElementById("input-modal")?.value || "Rodoviário";
+    const origem = document.getElementById("input-origem")?.value || "Pacajus, CE";
+    const destino = document.getElementById("input-destino")?.value || "Fortaleza, CE";
+    const peso = parseFloat(document.getElementById("input-peso")?.value) || 5.0;
+    const valor = parseFloat(document.getElementById("input-valor")?.value) || 3500.00;
+
+    const nova = {
+      id: "CC-" + Math.floor(1000 + Math.random() * 9000),
+      modal,
+      origem,
+      destino,
+      peso,
+      valor,
+      status: "Programado",
+      coords: [-4.1725, -38.4606] // Coordenada base (Pacajus/CE) com leve variação
+    };
+
+    cargas.unshift(nova);
+    fecharModalNovaCarga();
+    renderizarSistema();
+  }
+
+  function removerCarga(index) {
+    cargas.splice(index, 1);
+    renderizarSistema();
+  }
+
+  function abrirModalNovaCarga() {
+    const modal = document.getElementById("modal-nova-carga");
+    if (modal) modal.classList.remove("hidden");
+  }
+
+  function fecharModalNovaCarga() {
+    const modal = document.getElementById("modal-nova-carga");
+    if (modal) modal.classList.add("hidden");
+  }
+
+  function gerarRelatorioPDF() {
+    window.print();
+  }
+
+  function compartilharWhatsApp(index = 0) {
+    const c = cargas[index];
+    if (!c) return alert("Nenhuma carga cadastrada para compartilhar.");
+    const texto = `*ConectaCarga TMS - Rastreamento*%0ACódigo: ${c.id}%0AModal: ${c.modal}%0ARota: ${c.origem} -> ${c.destino}%0APeso: ${c.peso} t%0AStatus: ${c.status}`;
+    window.open(`https://wa.me/?text=${texto}`, "_blank");
+  }
+
+  function compartilharEmail(index = 0) {
+    const c = cargas[index];
+    if (!c) return alert("Nenhuma carga cadastrada para compartilhar.");
+    const assunto = encodeURIComponent(`Relatório de Carga ${c.id} - ConectaCarga TMS`);
+    const corpo = encodeURIComponent(`Detalhes da Operação:\n\nCódigo: ${c.id}\nModal: ${c.modal}\nOrigem: ${c.origem}\nDestino: ${c.destino}\nPeso: ${c.peso} t\nValor do Frete: R$ ${c.valor}\nStatus: ${c.status}`);
+    window.location.href = `mailto:?subject=${assunto}&body=${corpo}`;
+  }
+
+  function resetarDemo() {
+    if (confirm("Deseja restaurar os dados originais de demonstração?")) {
+      cargas = [...DADOS_DEMO];
+      filtroModal = "Todos";
+      renderizarSistema();
     }
-
-    #leafletMap {
-      height: 100%;
-      width: 100%;
-      z-index: 1;
-    }
-
-    .fallback-map {
-      height: 100%;
-      width: 100%;
-      display: flex;
-      flex-direction: column;
-      background: linear-gradient(180deg, #e8f0f2 0%, #dce7ea 100%);
-      padding: 12px;
-    }
-
-    .fallback-map-bar {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: 0.78rem;
-      color: var(--muted);
-      margin-bottom: 6px;
-    }
-
-    .fallback-svg {
-      flex: 1;
-      width: 100%;
-      background: #f7fafb;
-      border: 1px solid var(--border-strong);
-      border-radius: 8px;
-    }
-
-    .detail-panel {
-      background: var(--surface-soft);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 16px;
-      min-height: 370px;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      gap: 12px;
-    }
-
-    .detail-title {
-      font-size: 1rem;
-      font-weight: 800;
-      color: var(--petrol);
-    }
-
-    .detail-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px 12px;
-      margin-top: 12px;
-      font-size: 0.88rem;
-    }
-
-    .detail-full {
-      grid-column: 1 / -1;
-    }
-
-    .detail-lbl {
-      display: block;
-      font-size: 0.75rem;
-      font-weight: 700;
-      color: var(--muted);
-    }
-
-    .share-row {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 8px;
-      padding-top: 12px;
-      border-top: 1px solid var(--border);
-    }
-
-    .table-wrap {
-      overflow-x: auto;
-    }
-
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 0.88rem;
-    }
-
-    th,
-    td {
-      padding: 10px 12px;
-      border-bottom: 1px solid var(--border);
-      text-align: left;
-    }
-
-    th {
-      background: var(--surface-soft);
-      color: var(--muted);
-      font-size: 0.76rem;
-      font-weight: 800;
-      text-transform: uppercase;
-    }
-
-    tbody tr {
-      cursor: pointer;
-    }
-
-    tbody tr:hover {
-      background: #f5eef3;
-    }
-
-    tbody tr.active-row {
-      background: #efe4ec;
-    }
-
-    .badge {
-      display: inline-block;
-      padding: 3px 9px;
-      border-radius: 999px;
-      font-size: 0.75rem;
-      font-weight: 800;
-    }
-
-    .b-transito {
-      background: #e0f2fe;
-      color: #075985;
-    }
-
-    .b-terminal {
-      background: #fef3c7;
-      color: #92400e;
-    }
-
-    .b-entregue {
-      background: #dcfce7;
-      color: #166534;
-    }
-
-    .b-atraso {
-      background: #fee2e2;
-      color: #991b1b;
-    }
-
-    .form-box {
-      display: none;
-      margin-top: 16px;
-      padding-top: 16px;
-      border-top: 2px solid var(--border);
-    }
-
-    .form-box.open {
-      display: block;
-    }
-
-    .form-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-      gap: 12px;
-      margin-top: 12px;
-    }
-
-    label {
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-      font-size: 0.82rem;
-      font-weight: 700;
-      color: var(--petrol);
-    }
-
-    input,
-    select {
-      font-family: inherit;
-      font-size: 0.9rem;
-      padding: 8px 10px;
-      border: 1px solid var(--border-strong);
-      border-radius: 8px;
-      background: #ffffff;
-      color: var(--text);
-    }
-
-    input:focus,
-    select:focus {
-      outline: none;
-      border-color: var(--plum);
-    }
-
-    .form-footer {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: flex-end;
-      gap: 10px;
-      margin-top: 14px;
-    }
-
-    .toast {
-      position: fixed;
-      bottom: 18px;
-      right: 18px;
-      background: var(--petrol);
-      color: #ffffff;
-      border-left: 4px solid var(--plum);
-      padding: 11px 16px;
-      border-radius: 8px;
-      font-size: 0.86rem;
-      font-weight: 600;
-      box-shadow: 0 8px 24px rgba(15, 44, 46, 0.25);
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.2s ease;
-      z-index: 9999;
-    }
-
-    .toast.show {
-      opacity: 1;
-    }
-  </style>
-</head>
-<body>
-  <header class="topbar">
-    <div class="topbar-inner">
-      <div class="brand-lockup">
-        <!-- Logotipo vetorial fiel à imagem ConectaCarga -->
-        <svg class="brand-svg" viewBox="0 0 430 96" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="ConectaCarga - logística que conecta possibilidades">
-          <defs>
-            <linearGradient id="arcoGrad" x1="0%" y1="100%" x2="100%" y2="0%">
-              <stop offset="0%" stop-color="#0f2c2e" />
-              <stop offset="55%" stop-color="#2c5e5b" />
-              <stop offset="100%" stop-color="#6a586b" />
-            </linearGradient>
-          </defs>
-          <!-- Arco superior elegante -->
-          <path d="M 98 34 C 175 4, 315 6, 355 44" fill="none" stroke="url(#arcoGrad)" stroke-width="4.2" stroke-linecap="round" />
-          <!-- Estrela de 4 pontas roxa -->
-          <path d="M 358 14 Q 361 23 370 26 Q 361 29 358 38 Q 355 29 346 26 Q 355 23 358 14 Z" fill="#5b2e4d" />
-          <!-- Palavra Conecta e Carga -->
-          <text x="12" y="64" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="44" font-weight="800" font-style="italic" letter-spacing="-1">
-            <tspan fill="#0f2c2e">Conecta</tspan><tspan fill="#5b2e4d">Carga</tspan>
-          </text>
-          <!-- Slogan -->
-          <text x="215" y="86" text-anchor="middle" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="14.5" font-weight="500" font-style="italic" letter-spacing="1.4" fill="#18383a">
-            logística que conecta possibilidades
-          </text>
-        </svg>
-        <span class="tms-pill">SISTEMA TMS • 4 MODAIS</span>
-      </div>
-
-      <div class="header-actions">
-        <button type="button" class="btn-plum" id="btnNovaCarga">+ Nova Carga</button>
-        <button type="button" class="btn-outline" id="btnRelatorioPdf">Relatório PDF</button>
-        <button type="button" class="btn-outline" id="btnShareWhatsapp">WhatsApp</button>
-        <button type="button" class="btn-outline" id="btnShareEmail">E-mail</button>
-      </div>
-    </div>
-  </header>
-
-  <main class="container">
-    <section class="card">
-      <div class="section-head">
-        <div>
-          <h1 class="section-title">Centralização das Informações Operacionais (Multimodal)</h1>
-          <p class="section-sub">Clique em um modal para filtrar o rastreamento no mapa e os indicadores.</p>
-        </div>
-        <button type="button" class="btn-outline btn-sm" id="btnExibirTodos">Exibir Todos os Modais (0)</button>
-      </div>
-
-      <div class="modals-grid">
-        <button type="button" class="modal-btn" data-modal="Rodoviário">
-          <div class="modal-top">
-            <span>🚛 Gestão Rodoviária</span>
-            <span class="modal-count" id="count-Rodoviário">0</span>
-          </div>
-          <span class="modal-sub">Frota &amp; Transferência</span>
-        </button>
-
-        <button type="button" class="modal-btn" data-modal="Ferroviário">
-          <div class="modal-top">
-            <span>🚆 Integração Ferroviária</span>
-            <span class="modal-count" id="count-Ferroviário">0</span>
-          </div>
-          <span class="modal-sub">Granéis &amp; Longa Distância</span>
-        </button>
-
-        <button type="button" class="modal-btn" data-modal="Portuário">
-          <div class="modal-top">
-            <span>🚢 Integração Portuária</span>
-            <span class="modal-count" id="count-Portuário">0</span>
-          </div>
-          <span class="modal-sub">Cabotagem &amp; Contêineres</span>
-        </button>
-
-        <button type="button" class="modal-btn" data-modal="Aeroportuário">
-          <div class="modal-top">
-            <span>✈️ Integração Aeroportuária</span>
-            <span class="modal-count" id="count-Aeroportuário">0</span>
-          </div>
-          <span class="modal-sub">Carga Expressa &amp; Alto Valor</span>
-        </button>
-      </div>
-
-      <div class="kpi-grid">
-        <div class="kpi-card">
-          <div class="kpi-label">Operações Ativas</div>
-          <div class="kpi-val" id="kpiAtivas">0</div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-label">Em Trânsito</div>
-          <div class="kpi-val" id="kpiTransito">0</div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-label">Peso Total Movimentado</div>
-          <div class="kpi-val" id="kpiPeso">0 t</div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-label">Custo Logístico Total</div>
-          <div class="kpi-val" id="kpiCusto">R$ 0,00</div>
-        </div>
-      </div>
-    </section>
-
-    <section class="card">
-      <div class="section-head">
-        <div>
-          <h2 class="section-title">Mapa de Rastreamento em Tempo Real</h2>
-          <p class="section-sub" id="mapStatusText">Filtro ativo: Todos os modais</p>
-        </div>
-      </div>
-
-      <div class="map-grid">
-        <div class="map-box" id="mapContainer">
-          <div id="leafletMap"></div>
-        </div>
-
-        <aside class="detail-panel">
-          <div>
-            <h3 class="detail-title">Detalhes da Carga Selecionada</h3>
-            <p class="section-sub" id="detailSub">Clique em qualquer marcador no mapa ou na linha da tabela abaixo para visualizar documentação, custos, prazos e compartilhar informações específicas.</p>
-            <div class="detail-grid" id="detailBody"></div>
-          </div>
-
-          <div class="share-row">
-            <span class="section-sub" style="width:100%; font-weight:700; color:var(--petrol);">Compartilhar esta carga</span>
-            <button type="button" class="btn-outline btn-sm" id="btnCargaPdf">PDF</button>
-            <button type="button" class="btn-outline btn-sm" id="btnCargaZap">Zap</button>
-            <button type="button" class="btn-outline btn-sm" id="btnCargaEmail">E-mail</button>
-          </div>
-        </aside>
-      </div>
-    </section>
-
-    <section class="card">
-      <div class="section-head">
-        <div>
-          <h2 class="section-title">Controle e Acompanhamento das Cargas</h2>
-          <p class="section-sub">Rastreamento, custos, prazos, documentação e indicadores</p>
-        </div>
-        <button type="button" class="btn-outline btn-sm" id="btnResetDemo">Resetar Demo</button>
-      </div>
-
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Documento / ID</th>
-              <th>Modal</th>
-              <th>Cliente &amp; Mercadoria</th>
-              <th>Origem → Destino</th>
-              <th>Prazo / SLA</th>
-              <th>Custo Frete</th>
-              <th>Status</th>
-              <th>Ações</th>
-            </tr>
-          </thead>
-          <tbody id="tabelaBody"></tbody>
-        </table>
-      </div>
-
-      <div class="form-box" id="formBox">
-        <h3 class="section-title" style="font-size:1rem;">Cadastrar Nova Operação TMS</h3>
-        <form id="formCadastro">
-          <div class="form-grid">
-            <label>
-              Código / Doc (CT-e, BL, AWB)
-              <input type="text" name="doc" required placeholder="Ex: CT-e 482910" />
-            </label>
-            <label>
-              Modal de Transporte
-              <select name="modal" required>
-                <option value="Rodoviário">Rodoviário</option>
-                <option value="Ferroviário">Ferroviário</option>
-                <option value="Portuário">Portuário</option>
-                <option value="Aeroportuário">Aeroportuário</option>
-              </select>
-            </label>
-            <label>
-              Cliente / Embarcador
-              <input type="text" name="cliente" required placeholder="Ex: Dom Salgados / Distribuidora" />
-            </label>
-            <label>
-              Mercadoria / Tipo de Carga
-              <input type="text" name="mercadoria" required placeholder="Ex: Carga refrigerada" />
-            </label>
-            <label>
-              Origem (Cidade/Terminal)
-              <input type="text" name="origem" required placeholder="Ex: Pacajus, CE" />
-            </label>
-            <label>
-              Destino (Cidade/Terminal)
-              <input type="text" name="destino" required placeholder="Ex: Fortaleza, CE" />
-            </label>
-            <label>
-              Peso (Toneladas)
-              <input type="number" step="0.1" min="0.1" name="peso" required placeholder="Ex: 18.5" />
-            </label>
-            <label>
-              Custo Frete (R$)
-              <input type="number" step="0.01" min="0" name="custo" required placeholder="Ex: 4200.00" />
-            </label>
-            <label>
-              Previsão Entrega
-              <input type="date" name="prazo" required />
-            </label>
-            <label>
-              Latitude Atual
-              <input type="number" step="any" name="lat" value="-4.1755" required />
-            </label>
-            <label>
-              Longitude Atual
-              <input type="number" step="any" name="lng" value="-38.4606" required />
-            </label>
-            <label>
-              Status Atual
-              <select name="status" required>
-                <option value="Em Trânsito">Em Trânsito</option>
-                <option value="Em Operação Terminal">Em Operação Terminal</option>
-                <option value="Entregue">Entregue</option>
-                <option value="Atenção / Atraso">Atenção / Atraso</option>
-              </select>
-            </label>
-          </div>
-          <div class="form-footer">
-            <button type="button" class="btn-outline" id="btnCancelar">Cancelar</button>
-            <button type="submit" class="btn-petrol">Salvar no TMS</button>
-          </div>
-        </form>
-      </div>
-    </section>
-  </main>
-
-  <div class="toast" id="toast"></div>
-
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
-  <script>
-    (function () {
-      const STORAGE_KEY = "conectacarga_tms_estado_v2";
-      const MODAIS = ["Rodoviário", "Ferroviário", "Portuário", "Aeroportuário"];
-
-      const CARGAS_PADRAO = [
-        {
-          id: "OP-2041",
-          doc: "CT-e 884120",
-          modal: "Rodoviário",
-          cliente: "Logística Nordeste S.A.",
-          mercadoria: "Alimentos e carga seca",
-          origem: "Pacajus, CE",
-          destino: "Fortaleza, CE",
-          peso: 24.0,
-          custo: 5800.0,
-          prazo: "2026-11-28",
-          lat: -4.1755,
-          lng: -38.4606,
-          status: "Em Trânsito"
-        },
-        {
-          id: "OP-2042",
-          doc: "FER-30918",
-          modal: "Ferroviário",
-          cliente: "Granéis do Cariri",
-          mercadoria: "Soja e milho a granel",
-          origem: "Iguatu, CE",
-          destino: "Porto do Pecém, CE",
-          peso: 165.0,
-          custo: 31500.0,
-          prazo: "2026-11-30",
-          lat: -6.3595,
-          lng: -39.2986,
-          status: "Em Operação Terminal"
-        },
-        {
-          id: "OP-2043",
-          doc: "BL-MSCU94821",
-          modal: "Portuário",
-          cliente: "Atlântico Cabotagem",
-          mercadoria: "Contêiner 40ft industrial",
-          origem: "Porto do Pecém, CE",
-          destino: "Porto de Suape, PE",
-          peso: 58.4,
-          custo: 18400.0,
-          prazo: "2026-12-03",
-          lat: -3.5419,
-          lng: -38.8067,
-          status: "Em Trânsito"
-        },
-        {
-          id: "OP-2044",
-          doc: "AWB-7741290",
-          modal: "Aeroportuário",
-          cliente: "BioSaúde Express",
-          mercadoria: "Equipamentos e insumos",
-          origem: "Fortaleza (FOR), CE",
-          destino: "Recife (REC), PE",
-          peso: 2.8,
-          custo: 9200.0,
-          prazo: "2026-11-27",
-          lat: -3.7762,
-          lng: -38.5326,
-          status: "Atenção / Atraso"
-        }
-      ];
-
-      let estado = {
-        cargas: [],
-        filtroModal: null,
-        selecionadaId: null
-      };
-
-      let leafletMap = null;
-      let leafletLayer = null;
-      let usandoFallbackSvg = false;
-
-      function toast(mensagem) {
-        const el = document.getElementById("toast");
-        if (!el) return;
-        el.textContent = mensagem;
-        el.classList.add("show");
-        clearTimeout(toast._timer);
-        toast._timer = setTimeout(() => el.classList.remove("show"), 2600);
-      }
-
-      function moeda(v) {
-        return (Number(v) || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-      }
-
-      function toneladas(v) {
-        return `${(Number(v) || 0).toLocaleString("pt-BR", { maximumFractionDigits: 2 })} t`;
-      }
-
-      function classeStatus(st) {
-        if (st === "Em Trânsito") return "badge b-transito";
-        if (st === "Em Operação Terminal") return "badge b-terminal";
-        if (st === "Entregue") return "badge b-entregue";
-        return "badge b-atraso";
-      }
-
-      function salvarEstado() {
-        try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(estado));
-        } catch (_) {}
-      }
-
-      function carregarEstado() {
-        try {
-          const bruto = localStorage.getItem(STORAGE_KEY);
-          if (bruto) {
-            const parsed = JSON.parse(bruto);
-            if (parsed && Array.isArray(parsed.cargas) && parsed.cargas.length > 0) {
-              estado.cargas = parsed.cargas;
-              estado.filtroModal = parsed.filtroModal || null;
-              estado.selecionadaId = parsed.selecionadaId || null;
-              return;
-            }
-          }
-        } catch (_) {}
-        resetarDadosInternos();
-      }
-
-      function resetarDadosInternos() {
-        estado.cargas = CARGAS_PADRAO.map((item) => ({ ...item }));
-        estado.filtroModal = null;
-        estado.selecionadaId = estado.cargas[0] ? estado.cargas[0].id : null;
-        salvarEstado();
-      }
-
-      function cargasVisiveis() {
-        if (!estado.filtroModal) return estado.cargas;
-        return estado.cargas.filter((c) => c.modal === estado.filtroModal);
-      }
-
-      function cargaAtual() {
-        const visiveis = cargasVisiveis();
-        return (
-          estado.cargas.find((c) => c.id === estado.selecionadaId) ||
-          visiveis[0] ||
-          null
-        );
-      }
-
-      function prepararMapa() {
-        const container = document.getElementById("mapContainer");
-        if (!container) return;
-
-        try {
-          if (typeof window.L !== "undefined" && navigator.onLine !== false) {
-            leafletMap = L.map("leafletMap", { preferCanvas: true }).setView([-4.5, -38.6], 6);
-            L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-              attribution: "&copy; OpenStreetMap",
-              maxZoom: 18
-            }).addTo(leafletMap);
-            leafletLayer = L.layerGroup().addTo(leafletMap);
-            usandoFallbackSvg = false;
-            return;
-          }
-        } catch (_) {}
-
-        ativarMapaFallbackSvg();
-      }
-
-      function ativarMapaFallbackSvg() {
-        usandoFallbackSvg = true;
-        const container = document.getElementById("mapContainer");
-        if (!container) return;
-        container.innerHTML = `
-          <div class="fallback-map">
-            <div class="fallback-map-bar">
-              <span><strong>Mapa Interativo Local (Modo Resiliente)</strong> — Clique nos pontos para inspecionar</span>
-              <span>Nordeste / CE • PE • RN</span>
-            </div>
-            <svg class="fallback-svg" id="svgMap" viewBox="0 0 600 300" xmlns="http://www.w3.org/2000/svg"></svg>
-          </div>
-        `;
-      }
-
-      function desenharMapa(lista) {
-        if (!usandoFallbackSvg && leafletMap && leafletLayer && typeof window.L !== "undefined") {
-          try {
-            leafletLayer.clearLayers();
-            const pontos = [];
-            lista.forEach((c) => {
-              const lat = Number(c.lat);
-              const lng = Number(c.lng);
-              if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
-
-              const isSel = cargaAtual() && cargaAtual().id === c.id;
-              const marker = L.circleMarker([lat, lng], {
-                radius: isSel ? 11 : 8,
-                fillColor: isSel ? "#5b2e4d" : "#0f2c2e",
-                color: "#ffffff",
-                weight: 2,
-                opacity: 1,
-                fillOpacity: 0.92
-              }).addTo(leafletLayer);
-
-              marker.bindPopup(`<strong>${c.doc}</strong> (${c.modal})<br>${c.origem} → ${c.destino}<br>${c.status}`);
-              marker.on("click", () => {
-                estado.selecionadaId = c.id;
-                salvarEstado();
-                renderizar();
-              });
-              pontos.push([lat, lng]);
-            });
-
-            if (pontos.length === 1) {
-              leafletMap.setView(pontos[0], 8);
-            } else if (pontos.length > 1) {
-              leafletMap.fitBounds(pontos, { padding: [28, 28] });
-            }
-            return;
-          } catch (_) {
-            ativarMapaFallbackSvg();
-          }
-        }
-
-        const svg = document.getElementById("svgMap");
-        if (!svg) return;
-
-        // Grade e linhas suaves de referência geográfica
-        let content = `
-          <rect x="0" y="0" width="600" height="300" fill="#f7fafb" />
-          <line x1="0" y1="75" x2="600" y2="75" stroke="#e2e8f0" stroke-width="1" />
-          <line x1="0" y1="150" x2="600" y2="150" stroke="#e2e8f0" stroke-width="1" />
-          <line x1="0" y1="225" x2="600" y2="225" stroke="#e2e8f0" stroke-width="1" />
-          <line x1="150" y1="0" x2="150" y2="300" stroke="#e2e8f0" stroke-width="1" />
-          <line x1="300" y1="0" x2="300" y2="300" stroke="#e2e8f0" stroke-width="1" />
-          <line x1="450" y1="0" x2="450" y2="300" stroke="#e2e8f0" stroke-width="1" />
-        `;
-
-        if (!lista.length) {
-          content += `<text x="300" y="155" text-anchor="middle" fill="#64748b" font-size="14" font-family="sans-serif">Nenhuma carga para exibir no mapa.</text>`;
-          svg.innerHTML = content;
-          return;
-        }
-
-        const sel = cargaAtual();
-        const coords = lista.map((c, idx) => {
-          const lat = Number(c.lat);
-          const lng = Number(c.lng);
-          // Mapeamento proporcional estável mesmo com coordenadas variadas
-          const nx = ((lng + 41) % 6 + 6) % 6 / 6;
-          const ny = 1 - (((lat + 8) % 8 + 8) % 8 / 8);
-          const x = 70 + nx * 460 + (idx % 2) * 14;
-          const y = 45 + ny * 200 + (idx % 3) * 10;
-          return { c, x, y };
-        });
-
-        for (let i = 0; i < coords.length - 1; i++) {
-          content += `<line x1="${coords[i].x}" y1="${coords[i].y}" x2="${coords[i + 1].x}" y2="${coords[i + 1].y}" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="5,5" />`;
-        }
-
-        coords.forEach(({ c, x, y }) => {
-          const ativa = sel && sel.id === c.id;
-          const fill = ativa ? "#5b2e4d" : "#0f2c2e";
-          const raio = ativa ? 11 : 8;
-          content += `
-            <g class="pin-grupo" data-id="${c.id}" style="cursor:pointer;">
-              <circle cx="${x}" cy="${y}" r="${raio + 5}" fill="${fill}" opacity="0.18" />
-              <circle cx="${x}" cy="${y}" r="${raio}" fill="${fill}" stroke="#ffffff" stroke-width="2" />
-              <text x="${x}" y="${y - raio - 6}" text-anchor="middle" fill="#0f2c2e" font-size="11" font-weight="700" font-family="sans-serif">${c.doc}</text>
-            </g>
-          `;
-        });
-
-        svg.innerHTML = content;
-        svg.querySelectorAll(".pin-grupo").forEach((g) => {
-          g.addEventListener("click", () => {
-            estado.selecionadaId = g.getAttribute("data-id");
-            salvarEstado();
-            renderizar();
-          });
-        });
-      }
-
-      function renderizar() {
-        const visiveis = cargasVisiveis();
-        const sel = cargaAtual();
-
-        // Contadores por modal
-        MODAIS.forEach((m) => {
-          const qtd = estado.cargas.filter((c) => c.modal === m).length;
-          const el = document.getElementById(`count-${m}`);
-          if (el) el.textContent = String(qtd);
-        });
-
-        document.querySelectorAll(".modal-btn").forEach((btn) => {
-          btn.classList.toggle("active", estado.filtroModal === btn.getAttribute("data-modal"));
-        });
-
-        const btnTodos = document.getElementById("btnExibirTodos");
-        if (btnTodos) btnTodos.textContent = `Exibir Todos os Modais (${estado.cargas.length})`;
-
-        const mapStatus = document.getElementById("mapStatusText");
-        if (mapStatus) {
-          mapStatus.textContent = estado.filtroModal
-            ? `Filtro ativo: ${estado.filtroModal} (${visiveis.length})`
-            : `Filtro ativo: Todos os modais (${visiveis.length})`;
-        }
-
-        // KPIs
-        const ativas = visiveis.filter((c) => c.status !== "Entregue").length;
-        const emTransito = visiveis.filter((c) => c.status === "Em Trânsito").length;
-        const pesoTotal = visiveis.reduce((acc, c) => acc + (Number(c.peso) || 0), 0);
-        const custoTotal = visiveis.reduce((acc, c) => acc + (Number(c.custo) || 0), 0);
-
-        document.getElementById("kpiAtivas").textContent = String(ativas);
-        document.getElementById("kpiTransito").textContent = String(emTransito);
-        document.getElementById("kpiPeso").textContent = toneladas(pesoTotal);
-        document.getElementById("kpiCusto").textContent = moeda(custoTotal);
-
-        // Detalhes da carga selecionada
-        const detailSub = document.getElementById("detailSub");
-        const detailBody = document.getElementById("detailBody");
-        if (sel) {
-          detailSub.textContent = `Carga selecionada: ${sel.doc} (${sel.id})`;
-          detailBody.innerHTML = `
-            <div><span class="detail-lbl">Documento</span><strong>${sel.doc}</strong></div>
-            <div><span class="detail-lbl">Modal</span><strong>${sel.modal}</strong></div>
+  }
+
+  // Inicia automaticamente ao carregar a página
+  window.addEventListener("DOMContentLoaded", () => {
+    iniciarMapa();
+    renderizarSistema();
+  });
+</script>
