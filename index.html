@@ -1,0 +1,751 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ConectaCarga TMS | Sistema Integrado de Gestão Logística</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    
+    <!-- Leaflet CSS & JS (Mapa Interativo Gratuito sem necessidade de API Key) -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    
+    <!-- jsPDF & AutoTable (Geração de Relatórios PDF) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.1/jspdf.plugin.autotable.min.js"></script>
+
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        conecta: {
+                            dark: '#12312E',
+                            teal: '#1D4E49',
+                            purple: '#5B355C',
+                            purpleLight: '#7A497B',
+                            bg: '#F4F6F8'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            background-color: #F4F6F8;
+            color: #1E293B;
+        }
+        #map {
+            height: 430px;
+            width: 100%;
+            border-radius: 0.75rem;
+            z-index: 1;
+        }
+        .custom-marker {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 50%;
+            color: white;
+            font-size: 14px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+            border: 2px solid white;
+        }
+        .modal-card.active {
+            ring: 2px;
+            transform: translateY(-2px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- CABEÇALHO INSTITUCIONAL CONECTACARGA -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-col md:flex-row items-center justify-between gap-4">
+            
+            <!-- Logotipo Vetorial Inspirado na Identidade ConectaCarga -->
+            <div class="flex items-center gap-3">
+                <div class="flex flex-col">
+                    <div class="flex items-center tracking-tighter text-2xl sm:text-3xl font-extrabold italic leading-none">
+                        <span class="text-conecta-dark">Conecta</span>
+                        <span class="text-conecta-purple">Carga</span>
+                        <i class="fa-solid fa-sparkles text-conecta-purple text-sm ml-1 -mt-3"></i>
+                    </div>
+                    <span class="text-[11px] tracking-[0.18em] text-conecta-dark font-medium mt-0.5">
+                        logística que conecta possibilidades
+                    </span>
+                </div>
+                <span class="hidden sm:inline-block bg-conecta-dark/10 text-conecta-dark text-xs font-semibold px-2.5 py-1 rounded-full border border-conecta-dark/20">
+                    Sistema TMS • 4 Modais
+                </span>
+            </div>
+
+            <!-- Botões Globais de Ação, Relatório PDF e Compartilhamento -->
+            <div class="flex flex-wrap items-center justify-center gap-2">
+                <button onclick="abrirModalCadastro()" class="bg-conecta-dark hover:bg-conecta-teal text-white text-xs sm:text-sm font-semibold px-3.5 py-2 rounded-lg flex items-center gap-2 transition shadow-sm">
+                    <i class="fa-solid fa-plus"></i> Nova Carga
+                </button>
+                
+                <button onclick="gerarRelatorioPDF()" class="bg-conecta-purple hover:bg-conecta-purpleLight text-white text-xs sm:text-sm font-semibold px-3.5 py-2 rounded-lg flex items-center gap-2 transition shadow-sm">
+                    <i class="fa-solid fa-file-pdf"></i> Relatório PDF
+                </button>
+
+                <button onclick="compartilharWhatsAppGeral()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold px-3.5 py-2 rounded-lg flex items-center gap-2 transition shadow-sm">
+                    <i class="fa-brands fa-whatsapp text-base"></i> WhatsApp
+                </button>
+
+                <button onclick="compartilharEmailGeral()" class="bg-slate-700 hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold px-3.5 py-2 rounded-lg flex items-center gap-2 transition shadow-sm">
+                    <i class="fa-solid fa-envelope"></i> E-mail
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- CONTEÚDO PRINCIPAL -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+        <!-- BARRA DE ARQUITETURA CONCEITUAL / FILTRO DOS 4 MODAIS -->
+        <section>
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between mb-3 gap-2">
+                <div>
+                    <h1 class="text-lg font-bold text-conecta-dark flex items-center gap-2">
+                        <i class="fa-solid fa-network-wired text-conecta-purple"></i>
+                        Centralização das Informações Operacionais (Multimodal)
+                    </h1>
+                    <p class="text-xs text-slate-500">Clique em um modal para filtrar o rastreamento no mapa e os indicadores de transporte.</p>
+                </div>
+                <button onclick="filtrarModal('TODOS')" id="btn-todos" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-conecta-dark text-white self-start sm:self-auto transition">
+                    Exibir Todos os Modais (<span id="count-todos">0</span>)
+                </button>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <!-- Modal 1: Rodoviário -->
+                <div onclick="filtrarModal('Rodoviário')" id="card-Rodoviário" class="modal-card cursor-pointer bg-white p-4 rounded-xl border border-slate-200 hover:border-amber-500 transition flex items-center justify-between">
+                    <div class="flex items-center gap-3.5">
+                        <div class="w-12 h-12 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center text-xl">
+                            <i class="fa-solid fa-truck-fast"></i>
+                        </div>
+                        <div>
+                            <h2 class="font-bold text-slate-800 text-sm">Gestão Rodoviária</h2>
+                            <p class="text-xs text-slate-500">Frota & Transferência</p>
+                        </div>
+                    </div>
+                    <span id="count-Rodoviário" class="text-xl font-extrabold text-amber-600">0</span>
+                </div>
+
+                <!-- Modal 2: Ferroviário -->
+                <div onclick="filtrarModal('Ferroviário')" id="card-Ferroviário" class="modal-card cursor-pointer bg-white p-4 rounded-xl border border-slate-200 hover:border-indigo-500 transition flex items-center justify-between">
+                    <div class="flex items-center gap-3.5">
+                        <div class="w-12 h-12 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center text-xl">
+                            <i class="fa-solid fa-train"></i>
+                        </div>
+                        <div>
+                            <h2 class="font-bold text-slate-800 text-sm">Integração Ferroviária</h2>
+                            <p class="text-xs text-slate-500">Granéis & Longa Distância</p>
+                        </div>
+                    </div>
+                    <span id="count-Ferroviário" class="text-xl font-extrabold text-indigo-600">0</span>
+                </div>
+
+                <!-- Modal 3: Portuário -->
+                <div onclick="filtrarModal('Portuário')" id="card-Portuário" class="modal-card cursor-pointer bg-white p-4 rounded-xl border border-slate-200 hover:border-cyan-600 transition flex items-center justify-between">
+                    <div class="flex items-center gap-3.5">
+                        <div class="w-12 h-12 rounded-xl bg-cyan-100 text-cyan-700 flex items-center justify-center text-xl">
+                            <i class="fa-solid fa-ship"></i>
+                        </div>
+                        <div>
+                            <h2 class="font-bold text-slate-800 text-sm">Integração Portuária</h2>
+                            <p class="text-xs text-slate-500">Cabotagem & Contêineres</p>
+                        </div>
+                    </div>
+                    <span id="count-Portuário" class="text-xl font-extrabold text-cyan-700">0</span>
+                </div>
+
+                <!-- Modal 4: Aeroportuário -->
+                <div onclick="filtrarModal('Aeroportuário')" id="card-Aeroportuário" class="modal-card cursor-pointer bg-white p-4 rounded-xl border border-slate-200 hover:border-purple-600 transition flex items-center justify-between">
+                    <div class="flex items-center gap-3.5">
+                        <div class="w-12 h-12 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center text-xl">
+                            <i class="fa-solid fa-plane-up"></i>
+                        </div>
+                        <div>
+                            <h2 class="font-bold text-slate-800 text-sm">Integração Aeroportuária</h2>
+                            <p class="text-xs text-slate-500">Carga Expressa & Alto Valor</p>
+                        </div>
+                    </div>
+                    <span id="count-Aeroportuário" class="text-xl font-extrabold text-purple-700">0</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- INDICADORES CONSOLIDADOS (KPIs) -->
+        <section class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="bg-white p-4 rounded-xl border border-slate-200">
+                <p class="text-xs text-slate-500 font-medium">Operações Ativas</p>
+                <p id="kpi-total" class="text-2xl font-extrabold text-conecta-dark mt-1">0</p>
+            </div>
+            <div class="bg-white p-4 rounded-xl border border-slate-200">
+                <p class="text-xs text-slate-500 font-medium">Em Trânsito</p>
+                <p id="kpi-transito" class="text-2xl font-extrabold text-blue-600 mt-1">0</p>
+            </div>
+            <div class="bg-white p-4 rounded-xl border border-slate-200">
+                <p class="text-xs text-slate-500 font-medium">Peso Total Movimentado</p>
+                <p id="kpi-peso" class="text-2xl font-extrabold text-conecta-purple mt-1">0 t</p>
+            </div>
+            <div class="bg-white p-4 rounded-xl border border-slate-200">
+                <p class="text-xs text-slate-500 font-medium">Custo Logístico Total</p>
+                <p id="kpi-custo" class="text-2xl font-extrabold text-emerald-700 mt-1">R$ 0,00</p>
+            </div>
+        </section>
+
+        <!-- MAPA DE RASTREAMENTO + PAINEL DE DETALHES DA CARGA -->
+        <section class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <!-- Mapa Integrado -->
+            <div class="lg:col-span-2 bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <h2 class="font-bold text-conecta-dark text-sm flex items-center gap-2">
+                        <i class="fa-solid fa-map-location-dot text-conecta-purple"></i>
+                        Mapa de Rastreamento em Tempo Real
+                    </h2>
+                    <div class="flex items-center gap-3 text-[11px] font-medium text-slate-600">
+                        <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-600"></span> Rodoviário</span>
+                        <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-indigo-600"></span> Ferroviário</span>
+                        <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-cyan-600"></span> Portuário</span>
+                        <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-purple-600"></span> Aéreo</span>
+                    </div>
+                </div>
+                <div id="map"></div>
+            </div>
+
+            <!-- Painel Lateral de Inspeção da Carga Selecionada -->
+            <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex flex-col justify-between">
+                <div>
+                    <div class="flex items-center justify-between border-b border-slate-100 pb-3 mb-4">
+                        <h2 class="font-bold text-conecta-dark text-sm flex items-center gap-2">
+                            <i class="fa-solid fa-box-open text-conecta-purple"></i>
+                            Detalhes da Carga Selecionada
+                        </h2>
+                        <span id="detalhe-badge" class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600">
+                            Selecione no mapa
+                        </span>
+                    </div>
+
+                    <div id="painel-detalhes" class="space-y-3 text-sm">
+                        <p class="text-slate-500 text-xs italic">Clique em qualquer marcador no mapa ou na linha da tabela abaixo para visualizar documentação, custos, prazos e compartilhar informações específicas.</p>
+                    </div>
+                </div>
+
+                <!-- Botões de Compartilhamento Individual -->
+                <div id="acoes-individuais" class="pt-4 mt-4 border-t border-slate-100 hidden space-y-2">
+                    <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Compartilhar esta carga</p>
+                    <div class="grid grid-cols-3 gap-2">
+                        <button onclick="gerarPDFIndividual()" class="bg-conecta-purple hover:bg-conecta-purpleLight text-white text-xs font-semibold py-2 px-2 rounded-lg flex items-center justify-center gap-1.5 transition">
+                            <i class="fa-solid fa-file-pdf"></i> PDF
+                        </button>
+                        <button onclick="compartilharWhatsAppIndividual()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold py-2 px-2 rounded-lg flex items-center justify-center gap-1.5 transition">
+                            <i class="fa-brands fa-whatsapp"></i> Zap
+                        </button>
+                        <button onclick="compartilharEmailIndividual()" class="bg-slate-700 hover:bg-slate-800 text-white text-xs font-semibold py-2 px-2 rounded-lg flex items-center justify-center gap-1.5 transition">
+                            <i class="fa-solid fa-envelope"></i> E-mail
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- TABELA DE CONTROLE E ACOMPANHAMENTO DAS CARGAS -->
+        <section class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="p-4 bg-conecta-dark text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                    <h2 class="font-bold text-sm sm:text-base">Controle e Acompanhamento das Cargas</h2>
+                    <p class="text-xs text-slate-300">Rastreamento, custos, prazos, documentação e indicadores</p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <input type="text" id="busca-input" onkeyup="renderizarTudo()" placeholder="Buscar código, cliente ou rota..." class="text-xs text-slate-800 px-3 py-1.5 rounded-lg w-full sm:w-64 focus:outline-none">
+                    <button onclick="restaurarExemplos()" title="Restaurar dados iniciais de estudo" class="bg-white/10 hover:bg-white/20 text-white text-xs px-3 py-1.5 rounded-lg transition whitespace-nowrap">
+                        <i class="fa-solid fa-rotate-left"></i> Resetar Demo
+                    </button>
+                </div>
+            </div>
+
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                            <th class="py-3 px-4">Documento / ID</th>
+                            <th class="py-3 px-4">Modal</th>
+                            <th class="py-3 px-4">Cliente & Mercadoria</th>
+                            <th class="py-3 px-4">Origem → Destino</th>
+                            <th class="py-3 px-4">Prazo / SLA</th>
+                            <th class="py-3 px-4">Custo Frete</th>
+                            <th class="py-3 px-4">Status</th>
+                            <th class="py-3 px-4 text-center">Ações</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tabela-cargas" class="divide-y divide-slate-100 text-xs sm:text-sm">
+                        <!-- Preenchido via JavaScript -->
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+
+    <!-- RODAPÉ ACADÊMICO / ESTUDO -->
+    <footer class="bg-white border-t border-slate-200 py-4 mt-8">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-2">
+            <p><strong>ConectaCarga TMS</strong> — Protótipo Funcional de Gestão Logística Multimodal para Fins Acadêmicos.</p>
+            <p>Tecnologias: HTML5 • TailwindCSS • Leaflet Maps • jsPDF</p>
+        </div>
+    </footer>
+
+    <!-- MODAL DE CADASTRO DE NOVA CARGA -->
+    <div id="modal-cadastro" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+        <div class="bg-white rounded-2xl max-w-xl w-full shadow-2xl overflow-hidden">
+            <div class="bg-conecta-dark text-white px-6 py-4 flex items-center justify-between">
+                <h3 class="font-bold text-base flex items-center gap-2">
+                    <i class="fa-solid fa-truck-ramp-box"></i> Cadastrar Nova Operação TMS
+                </h3>
+                <button onclick="fecharModalCadastro()" class="text-slate-300 hover:text-white">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <form id="form-carga" onsubmit="salvarNovaCarga(event)" class="p-6 space-y-4 text-sm">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Código / Doc (CT-e, BL, AWB)</label>
+                        <input type="text" id="inp-codigo" required placeholder="Ex: CTE-2026-089" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Modal de Transporte</label>
+                        <select id="inp-modal" required class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs bg-white">
+                            <option value="Rodoviário">Rodoviário</option>
+                            <option value="Ferroviário">Ferroviário</option>
+                            <option value="Portuário">Portuário</option>
+                            <option value="Aeroportuário">Aeroportuário</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Cliente / Embarcador</label>
+                        <input type="text" id="inp-cliente" required placeholder="Ex: Indústria Nordeste S/A" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Mercadoria / Tipo de Carga</label>
+                        <input type="text" id="inp-mercadoria" required placeholder="Ex: Componentes Industriais" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Origem (Cidade/Terminal)</label>
+                        <input type="text" id="inp-origem" required placeholder="Ex: Horizonte - CE" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Destino (Cidade/Terminal)</label>
+                        <input type="text" id="inp-destino" required placeholder="Ex: Suape - PE" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Peso (Toneladas)</label>
+                        <input type="number" step="0.1" id="inp-peso" required placeholder="18.5" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Custo Frete (R$)</label>
+                        <input type="number" step="0.01" id="inp-custo" required placeholder="4500.00" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Previsão Entrega</label>
+                        <input type="date" id="inp-prazo" required class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 bg-slate-50 p-3 rounded-lg border border-slate-200">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Latitude Atual</label>
+                        <input type="number" step="any" id="inp-lat" value="-4.0982" required class="w-full border border-slate-300 rounded-lg px-2 py-1.5 text-xs">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Longitude Atual</label>
+                        <input type="number" step="any" id="inp-lng" value="-38.4955" required class="w-full border border-slate-300 rounded-lg px-2 py-1.5 text-xs">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Status Atual</label>
+                        <select id="inp-status" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 text-xs bg-white">
+                            <option value="Em Trânsito">Em Trânsito</option>
+                            <option value="Em Operação Terminal">Em Operação Terminal</option>
+                            <option value="Entregue">Entregue</option>
+                            <option value="Atenção / Atraso">Atenção / Atraso</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="fecharModalCadastro()" class="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-lg">Cancelar</button>
+                    <button type="submit" class="px-5 py-2 text-xs font-semibold bg-conecta-dark hover:bg-conecta-teal text-white rounded-lg shadow">Salvar no TMS</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- SCRIPTS DO SISTEMA -->
+    <script>
+        // Dados Iniciais de Demonstração (Cobrindo os 4 Modais)
+        const dadosIniciais = [
+            {
+                id: 1,
+                codigo: "CTE-8841-RO",
+                modal: "Rodoviário",
+                cliente: "Distribuidora Cearense Ltda",
+                mercadoria: "Alimentos Refrigerados (Carga Paletizada)",
+                origem: "Pacajus - CE",
+                destino: "Mossoró - RN",
+                origemCoords: [-4.1725, -38.4619],
+                atualCoords: [-4.5612, -37.7689], // Aracati / BR-304
+                destinoCoords: [-5.1875, -37.3441],
+                peso: 24.5,
+                custo: 4850.00,
+                prazo: "2026-11-28",
+                status: "Em Trânsito",
+                veiculo: "Scania R450 • Placa OSN-4E21"
+            },
+            {
+                id: 2,
+                codigo: "TIF-3092-FE",
+                modal: "Ferroviário",
+                cliente: "Siderúrgica & Mineração Nordeste",
+                mercadoria: "Bobinas de Aço e Minério Beneficiado",
+                origem: "Salgueiro - PE (Transnordestina)",
+                destino: "Porto do Pecém - CE",
+                origemCoords: [-8.0742, -39.1192],
+                atualCoords: [-5.1972, -39.2931], // Quixeramobim - CE
+                destinoCoords: [-3.5489, -38.8031],
+                peso: 180.0,
+                custo: 22400.00,
+                prazo: "2026-11-30",
+                status: "Em Trânsito",
+                veiculo: "Composição Ferroviária VLI-09"
+            },
+            {
+                id: 3,
+                codigo: "BL-9920-PO",
+                modal: "Portuário",
+                cliente: "AgroExport Brasil S/A",
+                mercadoria: "Contêineres Reefer 40' (Frutas Tropicais)",
+                origem: "Porto do Pecém - CE",
+                destino: "Porto de Santos - SP",
+                origemCoords: [-3.5350, -38.7950],
+                atualCoords: [-8.3950, -34.9500], // Costa de Pernambuco/Suape
+                destinoCoords: [-23.9618, -46.3322],
+                peso: 68.0,
+                custo: 19300.00,
+                prazo: "2026-12-03",
+                status: "Em Trânsito",
+                veiculo: "Navio Porta-Contêineres MSC Atlântico"
+            },
+            {
+                id: 4,
+                codigo: "AWB-7715-AE",
+                modal: "Aeroportuário",
+                cliente: "TechMed Equipamentos Hospitalares",
+                mercadoria: "Insumos Biomédicos e Sensores",
+                origem: "Aeroporto de Fortaleza (FOR)",
+                destino: "Aeroporto de Guarulhos (GRU)",
+                origemCoords: [-3.7763, -38.5326],
+                atualCoords: [-15.8697, -47.9172], // Escala / Sobrevoo Brasília
+                destinoCoords: [-23.4356, -46.4731],
+                peso: 3.2,
+                custo: 8900.00,
+                prazo: "2026-11-27",
+                status: "Em Operação Terminal",
+                veiculo: "Voo Cargo LATAM LA-9412"
+            }
+        ];
+
+        // Estado Global
+        let cargas = JSON.parse(localStorage.getItem('conectacarga_tms_v1')) || dadosIniciais;
+        let filtroAtual = 'TODOS';
+        let cargaSelecionada = null;
+        let map;
+        let layerGroup;
+
+        // Configuração Visual por Modal
+        const configModais = {
+            'Rodoviário': {
+                icon: 'fa-truck-fast',
+                colorHex: '#d97706', // amber-600
+                badgeBg: 'bg-amber-100 text-amber-800 border-amber-200'
+            },
+            'Ferroviário': {
+                icon: 'fa-train',
+                colorHex: '#4f46e5', // indigo-600
+                badgeBg: 'bg-indigo-100 text-indigo-800 border-indigo-200'
+            },
+            'Portuário': {
+                icon: 'fa-ship',
+                colorHex: '#0891b2', // cyan-600
+                badgeBg: 'bg-cyan-100 text-cyan-800 border-cyan-200'
+            },
+            'Aeroportuário': {
+                icon: 'fa-plane-up',
+                colorHex: '#9333ea', // purple-600
+                badgeBg: 'bg-purple-100 text-purple-800 border-purple-200'
+            }
+        };
+
+        // Inicialização do Mapa Leaflet
+        function initMap() {
+            map = L.map('map').setView([-11.5, -41.5], 4);
+            L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+                attribution: '&copy; OpenStreetMap &copy; CARTO | ConectaCarga TMS',
+                maxZoom: 18
+            }).addTo(map);
+
+            layerGroup = L.layerGroup().addTo(map);
+            renderizarTudo();
+        }
+
+        // Salvar no LocalStorage
+        function persistirDados() {
+            localStorage.setItem('conectacarga_tms_v1', JSON.stringify(cargas));
+        }
+
+        // Filtrar por Modal
+        function filtrarModal(modal) {
+            filtroAtual = modal;
+            
+            // Destaque visual nos cards
+            document.querySelectorAll('.modal-card').forEach(el => {
+                el.classList.remove('ring-2', 'ring-conecta-purple', 'bg-slate-50');
+            });
+
+            if (modal !== 'TODOS') {
+                const activeCard = document.getElementById(`card-${modal}`);
+                if (activeCard) activeCard.classList.add('ring-2', 'ring-conecta-purple', 'bg-slate-50');
+            }
+
+            renderizarTudo();
+        }
+
+        // Renderizar Contadores, KPIs, Tabela e Mapa
+        function renderizarTudo() {
+            const termoBusca = document.getElementById('busca-input').value.toLowerCase();
+
+            // Contadores dos 4 modais
+            document.getElementById('count-todos').innerText = cargas.length;
+            ['Rodoviário', 'Ferroviário', 'Portuário', 'Aeroportuário'].forEach(m => {
+                const qtd = cargas.filter(c => c.modal === m).length;
+                document.getElementById(`count-${m}`).innerText = qtd;
+            });
+
+            // Filtragem
+            const filtradas = cargas.filter(c => {
+                const matchModal = filtroAtual === 'TODOS' || c.modal === filtroAtual;
+                const matchBusca = c.codigo.toLowerCase().includes(termoBusca) ||
+                                   c.cliente.toLowerCase().includes(termoBusca) ||
+                                   c.origem.toLowerCase().includes(termoBusca) ||
+                                   c.destino.toLowerCase().includes(termoBusca);
+                return matchModal && matchBusca;
+            });
+
+            // Atualizar KPIs
+            const emTransito = filtradas.filter(c => c.status === 'Em Trânsito').length;
+            const pesoTotal = filtradas.reduce((acc, c) => acc + Number(c.peso), 0);
+            const custoTotal = filtradas.reduce((acc, c) => acc + Number(c.custo), 0);
+
+            document.getElementById('kpi-total').innerText = filtradas.length;
+            document.getElementById('kpi-transito').innerText = emTransito;
+            document.getElementById('kpi-peso').innerText = `${pesoTotal.toFixed(1)} t`;
+            document.getElementById('kpi-custo').innerText = custoTotal.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+
+            // Atualizar Tabela
+            const tbody = document.getElementById('tabela-cargas');
+            tbody.innerHTML = '';
+
+            if (filtradas.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="8" class="text-center py-8 text-slate-400">Nenhuma operação encontrada para o filtro selecionado.</td></tr>`;
+            }
+
+            filtradas.forEach(c => {
+                const cfg = configModais[c.modal] || configModais['Rodoviário'];
+                const statusBadge = c.status === 'Entregue' ? 'bg-emerald-100 text-emerald-800' :
+                                    c.status === 'Atenção / Atraso' ? 'bg-red-100 text-red-800' :
+                                    'bg-blue-100 text-blue-800';
+
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-slate-50 transition cursor-pointer";
+                tr.onclick = () => selecionarCarga(c.id);
+
+                tr.innerHTML = `
+                    <td class="py-3 px-4 font-bold text-conecta-dark whitespace-nowrap">${c.codigo}</td>
+                    <td class="py-3 px-4 whitespace-nowrap">
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border ${cfg.badgeBg}">
+                            <i class="fa-solid ${cfg.icon}"></i> ${c.modal}
+                        </span>
+                    </td>
+                    <td class="py-3 px-4">
+                        <div class="font-semibold text-slate-800">${c.cliente}</div>
+                        <div class="text-xs text-slate-500">${c.mercadoria} (${c.peso}t)</div>
+                    </td>
+                    <td class="py-3 px-4 text-xs">
+                        <span class="font-medium text-slate-700">${c.origem}</span>
+                        <i class="fa-solid fa-arrow-right text-slate-400 mx-1"></i>
+                        <span class="font-medium text-slate-700">${c.destino}</span>
+                    </td>
+                    <td class="py-3 px-4 text-xs font-medium text-slate-600 whitespace-nowrap">${formatarData(c.prazo)}</td>
+                    <td class="py-3 px-4 text-xs font-bold text-slate-700 whitespace-nowrap">
+                        ${Number(c.custo).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+                    </td>
+                    <td class="py-3 px-4 whitespace-nowrap">
+                        <span class="px-2.5 py-1 rounded-full text-[11px] font-bold ${statusBadge}">${c.status}</span>
+                    </td>
+                    <td class="py-3 px-4 text-center whitespace-nowrap" onclick="event.stopPropagation()">
+                        <button onclick="selecionarCarga(${c.id})" title="Rastrear no Mapa" class="text-conecta-dark hover:text-conecta-purple p-1.5">
+                            <i class="fa-solid fa-crosshairs"></i>
+                        </button>
+                        <button onclick="excluirCarga(${c.id})" title="Remover Registro" class="text-slate-400 hover:text-red-600 p-1.5">
+                            <i class="fa-solid fa-trash-can"></i>
+                        </button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+
+            // Atualizar Marcadores e Rotas no Mapa
+            atualizarMapa(filtradas);
+        }
+
+        function atualizarMapa(lista) {
+            layerGroup.clearLayers();
+            const bounds = [];
+
+            lista.forEach(c => {
+                const cfg = configModais[c.modal] || configModais['Rodoviário'];
+
+                // Ícone customizado com FontAwesome
+                const customIcon = L.divIcon({
+                    className: '',
+                    html: `<div class="custom-marker" style="background-color: ${cfg.colorHex}; width: 34px; height: 34px;">
+                             <i class="fa-solid ${cfg.icon}"></i>
+                           </div>`,
+                    iconSize: [34, 34],
+                    iconAnchor: [17, 17]
+                });
+
+                const marker = L.marker(c.atualCoords, { icon: customIcon }).addTo(layerGroup);
+                marker.bindPopup(`
+                    <div style="font-family: Inter, sans-serif; min-width: 190px;">
+                        <strong style="color: #12312E; font-size: 13px;">${c.codigo} (${c.modal})</strong><br>
+                        <span style="font-size: 11px; color: #475569;">${c.cliente}</span><hr style="margin: 5px 0;">
+                        <span style="font-size: 11px;"><b>Rota:</b> ${c.origem} → ${c.destino}</span><br>
+                        <span style="font-size: 11px;"><b>Status:</b> ${c.status}</span>
+                    </div>
+                `);
+
+                marker.on('click', () => selecionarCarga(c.id, false));
+                bounds.push(c.atualCoords);
+
+                // Se houver coordenadas de origem e destino, desenha a linha tracejada da rota
+                if (c.origemCoords && c.destinoCoords) {
+                    L.polyline([c.origemCoords, c.atualCoords, c.destinoCoords], {
+                        color: cfg.colorHex,
+                        weight: 2.5,
+                        opacity: 0.65,
+                        dashArray: '6, 6'
+                    }).addTo(layerGroup);
+                }
+            });
+
+            if (bounds.length > 0 && !cargaSelecionada) {
+                map.fitBounds(bounds, { padding: [45, 45], maxZoom: 6 });
+            }
+        }
+
+        // Selecionar Carga para Inspeção Detalhada
+        function selecionarCarga(id, centralizar = true) {
+            const c = cargas.find(item => item.id === id);
+            if (!c) return;
+            cargaSelecionada = c;
+
+            const cfg = configModais[c.modal];
+            const badge = document.getElementById('detalhe-badge');
+            badge.className = `text-xs font-semibold px-2.5 py-0.5 rounded-full border ${cfg.badgeBg}`;
+            badge.innerHTML = `<i class="fa-solid ${cfg.icon} mr-1"></i> ${c.modal}`;
+
+            document.getElementById('painel-detalhes').innerHTML = `
+                <div class="bg-slate-50 p-3 rounded-lg border border-slate-200">
+                    <div class="flex justify-between items-center">
+                        <span class="text-xs text-slate-500">Documento Fiscal</span>
+                        <span class="font-extrabold text-conecta-dark">${c.codigo}</span>
+                    </div>
+                    <div class="flex justify-between items-center mt-1">
+                        <span class="text-xs text-slate-500">Status Operacional</span>
+                        <span class="text-xs font-bold text-blue-700">${c.status}</span>
+                    </div>
+                </div>
+
+                <div class="space-y-1.5 text-xs">
+                    <p><strong class="text-slate-700">Cliente:</strong> ${c.cliente}</p>
+                    <p><strong class="text-slate-700">Mercadoria:</strong> ${c.mercadoria}</p>
+                    <p><strong class="text-slate-700">Equipamento/Veículo:</strong> ${c.veiculo || 'Unidade Padrão Multimodal'}</p>
+                    <p><strong class="text-slate-700">Origem:</strong> ${c.origem}</p>
+                    <p><strong class="text-slate-700">Destino:</strong> ${c.destino}</p>
+                    <p><strong class="text-slate-700">Peso Bruto:</strong> ${c.peso} toneladas</p>
+                    <p><strong class="text-slate-700">Custo do Frete:</strong> ${Number(c.custo).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</p>
+                    <p><strong class="text-slate-700">Previsão Entrega:</strong> ${formatarData(c.prazo)}</p>
+                    <p><strong class="text-slate-700">GPS Atual:</strong> ${c.atualCoords[0].toFixed(4)}, ${c.atualCoords[1].toFixed(4)}</p>
+                </div>
+            `;
+
+            document.getElementById('acoes-individuais').classList.remove('hidden');
+
+            if (centralizar) {
+                map.flyTo(c.atualCoords, 7, { duration: 1.2 });
+            }
+        }
+
+        // Modal de Cadastro
+        function abrirModalCadastro() {
+            document.getElementById('modal-cadastro').classList.remove('hidden');
+            document.getElementById('modal-cadastro').classList.add('flex');
+        }
+
+        function fecharModalCadastro() {
+            document.getElementById('modal-cadastro').classList.add('hidden');
+            document.getElementById('modal-cadastro').classList.remove('flex');
+        }
+
+        function salvarNovaCarga(e) {
+            e.preventDefault();
+            const lat = parseFloat(document.getElementById('inp-lat').value);
+            const lng = parseFloat(document.getElementById('inp-lng').value);
+
+            const nova = {
+                id: Date.now(),
+                codigo: document.getElementById('inp-codigo').value.toUpperCase(),
+                modal: document.getElementById('inp-modal').value,
+                cliente: document.getElementById('inp-cliente').value,
+                mercadoria: document.getElementById('inp-mercadoria').value,
+                origem: document.getElementById('inp-origem').value,
+                destino: document.getElementById('inp-destino').value,
+                origemCoords: [lat - 1.2, lng - 1.2],
+                atualCoords: [lat, lng],
+                destinoCoords: [lat + 1.
